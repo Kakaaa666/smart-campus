@@ -58,7 +58,25 @@ class Rps extends MY_Role_Controller
     public function detail($mata_kuliah_id)
     {
         $mata_kuliah_id = (int)$mata_kuliah_id;
-        $rps_data = $this->M_obe->get_rps_mk($mata_kuliah_id);
+        $user_prodi = $this->session->userdata('prodi') ?: null;
+        $user_prodi_id = (int)$this->session->userdata('prodi_id') ?: null;
+        if (empty($user_prodi) && empty($user_prodi_id)) {
+            $uid = (int)$this->session->userdata('id');
+            if ($uid > 0) {
+                $uRow = $this->db->select('prodi, prodi_id')->where('id', $uid)->get('akun_biro')->row();
+                if ($uRow) {
+                    if (!empty($uRow->prodi)) {
+                        $user_prodi = $uRow->prodi;
+                        $this->session->set_userdata('prodi', $user_prodi);
+                    }
+                    if (!empty($uRow->prodi_id)) {
+                        $user_prodi_id = (int)$uRow->prodi_id;
+                        $this->session->set_userdata('prodi_id', $user_prodi_id);
+                    }
+                }
+            }
+        }
+        $rps_data = $this->M_obe->get_rps_mk($mata_kuliah_id, $user_prodi, $user_prodi_id);
 
         if (!$rps_data || !$rps_data['mata_kuliah']) {
             show_error('Mata kuliah tidak ditemukan.', 404);
@@ -74,6 +92,7 @@ class Rps extends MY_Role_Controller
             'card_subtitle'     => $mk->kode . ' - ' . $mk->nama,
             'mk'                => $mk,
             'cpls'              => $rps_data['cpls'],
+            'prodi_cpls'        => $rps_data['prodi_cpls'],
             'cpmks'             => $rps_data['cpmks'],
             'sub_cpmks'         => $rps_data['sub_cpmks'],
             'sub_flat'          => $rps_data['sub_flat'],
@@ -93,18 +112,23 @@ class Rps extends MY_Role_Controller
 
     /**
      * Simpan / Edit CPMK
-     * Wajib terikat ke salah satu cpl_mk_id yang tersedia di MK tersebut
+     * Terhubung ke CPL Prodi (otomatis menautkan ke cpl_mk jika belum ada di matriks)
      */
     public function save_cpmk()
     {
         $mk_id      = (int)($this->input->post('mata_kuliah_id') ?: $this->input->post('mk_id'));
         $cpmk_id    = $this->input->post('id');
+        $cpl_id     = (int)$this->input->post('cpl_id');
         $cpl_mk_id  = (int)$this->input->post('cpl_mk_id');
         $kode_cpmk  = trim((string)$this->input->post('kode_cpmk', TRUE));
         $deskripsi  = trim((string)$this->input->post('deskripsi', TRUE));
 
+        if ($cpl_id > 0 && $mk_id > 0) {
+            $cpl_mk_id = $this->M_obe->ensure_cpl_mk_link($cpl_id, $mk_id);
+        }
+
         if ($mk_id <= 0 || empty($kode_cpmk) || empty($deskripsi) || $cpl_mk_id <= 0) {
-            $this->session->set_flashdata('error', 'Semua field CPMK wajib diisi dan harus terhubung ke salah satu CPL yang dititipkan.');
+            $this->session->set_flashdata('error', 'Semua field CPMK wajib diisi dan harus terhubung ke salah satu CPL Prodi.');
             redirect('dosen/rps/detail/' . $mk_id);
             return;
         }
@@ -134,7 +158,7 @@ class Rps extends MY_Role_Controller
     }
 
     /**
-     * Simpan / Edit Sub-CPMK (dengan Pertemuan 1-16 & Instrumen Evaluasi)
+     * Simpan / Edit Sub-CPMK (mendukung multi-pertemuan 1-16 & Instrumen Evaluasi)
      */
     public function save_sub_cpmk()
     {
@@ -143,12 +167,17 @@ class Rps extends MY_Role_Controller
         $sub_id             = $this->input->post('id');
         $kode_sub           = trim((string)($this->input->post('kode_sub', TRUE) ?: $this->input->post('kode_sub_cpmk', TRUE)));
         $deskripsi          = trim((string)$this->input->post('deskripsi', TRUE));
-        $pertemuan_ke       = trim((string)($this->input->post('pertemuan_ke', TRUE) ?: $this->input->post('minggu_pertemuan', TRUE)));
+        $pertemuan_post     = $this->input->post('pertemuan_list');
+        $pertemuan_raw      = !empty($pertemuan_post)
+                                ? $pertemuan_post
+                                : ($this->input->post('pertemuan_ke', TRUE) ?: $this->input->post('minggu_pertemuan', TRUE));
+        $pertemuan_nums     = M_obe::parse_pertemuan_list($pertemuan_raw);
+        $pertemuan_ke       = M_obe::format_pertemuan_label($pertemuan_nums);
         $instrumen_evaluasi = trim((string)($this->input->post('instrumen_evaluasi', TRUE) ?: $this->input->post('bentuk_evaluasi', TRUE)));
         $bobot_nilai        = (float)$this->input->post('bobot_nilai');
 
-        if ($cpmk_id <= 0 || empty($kode_sub) || empty($deskripsi) || empty($pertemuan_ke) || $bobot_nilai <= 0) {
-            $this->session->set_flashdata('error', 'Semua field Sub-CPMK wajib diisi dengan bobot nilai lebih dari 0%.');
+        if ($cpmk_id <= 0 || empty($kode_sub) || empty($deskripsi) || empty($pertemuan_nums) || $bobot_nilai <= 0) {
+            $this->session->set_flashdata('error', 'Semua field Sub-CPMK wajib diisi, pilih minimal 1 pertemuan (1–16), dan bobot nilai harus lebih dari 0%.');
             redirect('dosen/rps/detail/' . $mk_id);
             return;
         }
@@ -166,7 +195,7 @@ class Rps extends MY_Role_Controller
         ];
 
         $this->M_obe->save_sub_cpmk_obe($data, $sub_id ?: null);
-        $this->session->set_flashdata('success', 'Sub-CPMK (' . $kode_sub . ') berhasil disimpan.');
+        $this->session->set_flashdata('success', 'Sub-CPMK (' . $kode_sub . ' • ' . $pertemuan_ke . ') berhasil disimpan.');
         redirect('dosen/rps/detail/' . $mk_id);
     }
 

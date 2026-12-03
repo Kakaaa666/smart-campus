@@ -772,6 +772,135 @@ class M_obe extends CI_Model
      * - Nilai per komponen (nilai_cpmk)
      * - Nilai akhir dari khs_nilai (apakah historis atau sinkronisasi OBE)
      */
+    /**
+     * Rekap Nilai KHS Kelas (Read-Only) yang bersumber dari Evaluasi Sub-CPMK & tabel khs_nilai
+     */
+    public function get_rekap_khs_kelas($penawaran_id)
+    {
+        $penawaran_id = (int)$penawaran_id;
+        $course = $this->get_class_detail($penawaran_id);
+        if (!$course) {
+            return null;
+        }
+
+        $grid = $this->get_evaluasi_grid_data($penawaran_id);
+        $mk = $grid['mata_kuliah'] ?? null;
+        $sub_cpmks = $grid['sub_cpmks'] ?? [];
+        $scores = $grid['scores'] ?? [];
+        $students = $grid['students'] ?? [];
+
+        // Urutkan Sub-CPMK secara natural (Sub-CPMK-1, Sub-CPMK-2, ..., Sub-CPMK-10)
+        usort($sub_cpmks, function ($a, $b) {
+            $ka = !empty($a->kode_sub) ? $a->kode_sub : $a->kode_sub_cpmk;
+            $kb = !empty($b->kode_sub) ? $b->kode_sub : $b->kode_sub_cpmk;
+            return strnatcasecmp((string)$ka, (string)$kb);
+        });
+
+        // Ambil nilai resmi KHS dari khs_nilai untuk seluruh mahasiswa peserta kelas
+        $akun_ids = array_values(array_unique(array_filter(array_map(function ($s) {
+            return (int)$s->akun_id;
+        }, $students))));
+
+        $khs_exact_map = [];
+        $khs_fallback_map = [];
+        if (!empty($akun_ids)) {
+            $khs_rows = $this->db->where_in('akun_id', $akun_ids)
+                                 ->where('UPPER(TRIM(kode_mk))', strtoupper(trim($course->kode_mk)))
+                                 ->order_by('id', 'DESC')
+                                 ->get('khs_nilai')
+                                 ->result();
+            foreach ($khs_rows as $kr) {
+                $aid = (int)$kr->akun_id;
+                if (!isset($khs_fallback_map[$aid])) {
+                    $khs_fallback_map[$aid] = $kr;
+                }
+                if (
+                    trim((string)$kr->tahun_akademik) === trim((string)$course->tahun_akademik) &&
+                    strcasecmp(trim((string)$kr->semester_akademik), trim((string)$course->semester_akademik)) === 0
+                ) {
+                    $khs_exact_map[$aid] = $kr;
+                }
+            }
+        }
+
+        $total_dinilai = 0;
+        $total_lulus = 0;
+        $total_mengulang = 0;
+        $sum_nilai = 0.0;
+
+        foreach ($students as &$st) {
+            $aid = (int)$st->akun_id;
+            $khs = $khs_exact_map[$aid] ?? ($khs_fallback_map[$aid] ?? null);
+
+            $sub_scores = [];
+            $has_eval_score = false;
+            foreach ($sub_cpmks as $sub) {
+                $k1 = 'k_' . $st->krs_id . '_' . $sub->id;
+                $k2 = 'kd_' . $st->krs_detail_id . '_' . $sub->id;
+                if (isset($scores[$k1])) {
+                    $sub_scores[(int)$sub->id] = (float)$scores[$k1];
+                    $has_eval_score = true;
+                } elseif (isset($scores[$k2])) {
+                    $sub_scores[(int)$sub->id] = (float)$scores[$k2];
+                    $has_eval_score = true;
+                } else {
+                    $sub_scores[(int)$sub->id] = null;
+                }
+            }
+
+            $st->sub_scores = $sub_scores;
+            $st->khs = $khs;
+            $st->has_nilai = ($khs !== null || $has_eval_score);
+
+            if ($khs !== null) {
+                $st->rekap_angka = ($khs->nilai_angka !== null) ? round((float)$khs->nilai_angka, 2) : (float)$st->nilai_akhir_angka;
+                $st->rekap_huruf = $khs->nilai_huruf ?: ($st->grade['huruf'] ?? 'E');
+                $st->rekap_indeks = round((float)$khs->nilai_indeks, 2);
+                $st->rekap_nxk = round((float)$khs->nxk, 2);
+                $st->rekap_status = ($st->rekap_indeks >= 2.0) ? 'LULUS' : 'MENGULANG';
+            } elseif ($has_eval_score) {
+                $st->rekap_angka = round((float)$st->nilai_akhir_angka, 2);
+                $st->rekap_huruf = $st->grade['huruf'] ?? 'E';
+                $st->rekap_indeks = round((float)($st->grade['indeks'] ?? 0.0), 2);
+                $st->rekap_nxk = round($st->rekap_indeks * (int)$course->sks, 2);
+                $st->rekap_status = ($st->rekap_indeks >= 2.0) ? 'LULUS' : 'MENGULANG';
+            } else {
+                $st->rekap_angka = null;
+                $st->rekap_huruf = '-';
+                $st->rekap_indeks = 0.0;
+                $st->rekap_nxk = 0.0;
+                $st->rekap_status = 'BELUM DINILAI';
+            }
+
+            if ($st->has_nilai) {
+                $total_dinilai++;
+                $sum_nilai += (float)$st->rekap_angka;
+                if ($st->rekap_status === 'LULUS') {
+                    $total_lulus++;
+                } else {
+                    $total_mengulang++;
+                }
+            }
+        }
+        unset($st);
+
+        return [
+            'course'               => $course,
+            'mata_kuliah'          => $mk,
+            'sub_cpmks'            => $sub_cpmks,
+            'total_bobot_sub_cpmk' => $grid['total_bobot_sub_cpmk'] ?? 0.0,
+            'is_rps_published'     => !empty($grid['is_rps_published']),
+            'students'             => $students,
+            'summary'              => [
+                'total_mahasiswa' => count($students),
+                'total_dinilai'   => $total_dinilai,
+                'rata_rata'       => $total_dinilai > 0 ? round($sum_nilai / $total_dinilai, 2) : 0.0,
+                'total_lulus'     => $total_lulus,
+                'total_mengulang' => $total_mengulang,
+            ]
+        ];
+    }
+
     public function get_grading_matrix_data($penawaran_id)
     {
         $penawaran_id = (int)$penawaran_id;
@@ -1699,12 +1828,13 @@ class M_obe extends CI_Model
             KEY `idx_pc_cpl` (`cpl_id`)
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
 
-        // 4. cpl_mk (Fase 1 - Matriks CPL ke MK dengan bobot_cpl, total wajib 100%)
+        // 4. cpl_mk (Fase 1 - Matriks CPL ke MK dengan level IRM & bobot_cpl, total wajib 100%)
         $this->db->query("CREATE TABLE IF NOT EXISTS `cpl_mk` (
             `id` INT(11) NOT NULL AUTO_INCREMENT,
             `cpl_id` INT(11) NOT NULL,
             `mata_kuliah_id` INT(11) NOT NULL,
             `bobot_cpl` DECIMAL(5,2) NOT NULL DEFAULT 0.00,
+            `level_irm` ENUM('I','R','M') NULL DEFAULT NULL,
             `created_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
             `updated_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
             PRIMARY KEY (`id`),
@@ -1712,6 +1842,11 @@ class M_obe extends CI_Model
             KEY `idx_cplmk_cpl` (`cpl_id`),
             KEY `idx_cplmk_mk` (`mata_kuliah_id`)
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+
+        // Pastikan kolom level_irm tersedia pada tabel cpl_mk lama
+        if ($this->db->table_exists('cpl_mk') && !$this->db->field_exists('level_irm', 'cpl_mk')) {
+            $this->db->query("ALTER TABLE `cpl_mk` ADD `level_irm` ENUM('I','R','M') NULL DEFAULT NULL AFTER `bobot_cpl`");
+        }
 
         // 1b. Kolom status_rps pada mata_kuliah (Fase 2)
         if ($this->db->table_exists('mata_kuliah') && !$this->db->field_exists('status_rps', 'mata_kuliah')) {
@@ -2006,13 +2141,13 @@ class M_obe extends CI_Model
 
                 // Sub-CPMK dengan total bobot_nilai tepat 100.00%
                 $sub_items = [
-                    ['cpmk_id' => $cpmk_1_id, 'kode_sub_cpmk' => 'Sub-CPMK-1.1', 'deskripsi' => 'Menguasai fondasi konseptual materi perkuliahan.', 'minggu_pertemuan' => 'Pertemuan 1-2', 'bentuk_evaluasi' => 'Tugas', 'bobot_nilai' => 15.00],
-                    ['cpmk_id' => $cpmk_1_id, 'kode_sub_cpmk' => 'Sub-CPMK-1.2', 'deskripsi' => 'Mampu menyelesaikan studi kasus logika dan problem solving.', 'minggu_pertemuan' => 'Pertemuan 3-4', 'bentuk_evaluasi' => 'Kuis', 'bobot_nilai' => 10.00],
-                    ['cpmk_id' => $cpmk_1_id, 'kode_sub_cpmk' => 'Sub-CPMK-1.3', 'deskripsi' => 'Mampu merancang diagram modular dan spesifikasi antarmuka.', 'minggu_pertemuan' => 'Pertemuan 5-7', 'bentuk_evaluasi' => 'Tugas', 'bobot_nilai' => 15.00],
-                    ['cpmk_id' => $cpmk_1_id, 'kode_sub_cpmk' => 'Sub-CPMK-1.4', 'deskripsi' => 'Ujian Tengah Semester (Evaluasi paruh perkuliahan).', 'minggu_pertemuan' => 'Pertemuan 8 (UTS)', 'bentuk_evaluasi' => 'UTS', 'bobot_nilai' => 25.00],
-                    ['cpmk_id' => $cpmk_2_id, 'kode_sub_cpmk' => 'Sub-CPMK-2.1', 'deskripsi' => 'Mampu membangun fitur nyata berbasis proyek aplikasi.', 'minggu_pertemuan' => 'Pertemuan 9-12', 'bentuk_evaluasi' => 'Proyek', 'bobot_nilai' => 15.00],
-                    ['cpmk_id' => $cpmk_2_id, 'kode_sub_cpmk' => 'Sub-CPMK-2.2', 'deskripsi' => 'Pengujian performa, debugging, dan dokumentasi API.', 'minggu_pertemuan' => 'Pertemuan 13-15', 'bentuk_evaluasi' => 'Kuis', 'bobot_nilai' => 5.00],
-                    ['cpmk_id' => $cpmk_2_id, 'kode_sub_cpmk' => 'Sub-CPMK-2.3', 'deskripsi' => 'Ujian Akhir Semester (Evaluasi komprehensif & showcase karya).', 'minggu_pertemuan' => 'Pertemuan 16 (UAS)', 'bentuk_evaluasi' => 'UAS', 'bobot_nilai' => 15.00],
+                    ['cpmk_id' => $cpmk_1_id, 'kode_sub' => 'Sub-CPMK-1', 'kode_sub_cpmk' => 'Sub-CPMK-1', 'deskripsi' => 'Menguasai fondasi konseptual materi perkuliahan.', 'pertemuan_ke' => 'Pertemuan 1, 2', 'minggu_pertemuan' => 'Pertemuan 1, 2', 'instrumen_evaluasi' => 'Tugas', 'bentuk_evaluasi' => 'Tugas', 'bobot_nilai' => 15.00],
+                    ['cpmk_id' => $cpmk_1_id, 'kode_sub' => 'Sub-CPMK-2', 'kode_sub_cpmk' => 'Sub-CPMK-2', 'deskripsi' => 'Mampu menyelesaikan studi kasus logika dan problem solving.', 'pertemuan_ke' => 'Pertemuan 3, 4', 'minggu_pertemuan' => 'Pertemuan 3, 4', 'instrumen_evaluasi' => 'Kuis', 'bentuk_evaluasi' => 'Kuis', 'bobot_nilai' => 10.00],
+                    ['cpmk_id' => $cpmk_1_id, 'kode_sub' => 'Sub-CPMK-3', 'kode_sub_cpmk' => 'Sub-CPMK-3', 'deskripsi' => 'Mampu merancang diagram modular dan spesifikasi antarmuka.', 'pertemuan_ke' => 'Pertemuan 5, 6, 7', 'minggu_pertemuan' => 'Pertemuan 5, 6, 7', 'instrumen_evaluasi' => 'Tugas', 'bentuk_evaluasi' => 'Tugas', 'bobot_nilai' => 15.00],
+                    ['cpmk_id' => $cpmk_1_id, 'kode_sub' => 'Sub-CPMK-4', 'kode_sub_cpmk' => 'Sub-CPMK-4', 'deskripsi' => 'Ujian Tengah Semester (Evaluasi paruh perkuliahan).', 'pertemuan_ke' => 'Pertemuan 8 (UTS)', 'minggu_pertemuan' => 'Pertemuan 8 (UTS)', 'instrumen_evaluasi' => 'UTS', 'bentuk_evaluasi' => 'UTS', 'bobot_nilai' => 25.00],
+                    ['cpmk_id' => $cpmk_2_id, 'kode_sub' => 'Sub-CPMK-5', 'kode_sub_cpmk' => 'Sub-CPMK-5', 'deskripsi' => 'Mampu membangun fitur nyata berbasis proyek aplikasi.', 'pertemuan_ke' => 'Pertemuan 9, 10, 11, 12', 'minggu_pertemuan' => 'Pertemuan 9, 10, 11, 12', 'instrumen_evaluasi' => 'Proyek', 'bentuk_evaluasi' => 'Proyek', 'bobot_nilai' => 15.00],
+                    ['cpmk_id' => $cpmk_2_id, 'kode_sub' => 'Sub-CPMK-6', 'kode_sub_cpmk' => 'Sub-CPMK-6', 'deskripsi' => 'Pengujian performa, debugging, dan dokumentasi API.', 'pertemuan_ke' => 'Pertemuan 13, 14, 15', 'minggu_pertemuan' => 'Pertemuan 13, 14, 15', 'instrumen_evaluasi' => 'Kuis', 'bentuk_evaluasi' => 'Kuis', 'bobot_nilai' => 5.00],
+                    ['cpmk_id' => $cpmk_2_id, 'kode_sub' => 'Sub-CPMK-7', 'kode_sub_cpmk' => 'Sub-CPMK-7', 'deskripsi' => 'Ujian Akhir Semester (Evaluasi komprehensif & showcase karya).', 'pertemuan_ke' => 'Pertemuan 16 (UAS)', 'minggu_pertemuan' => 'Pertemuan 16 (UAS)', 'instrumen_evaluasi' => 'UAS', 'bentuk_evaluasi' => 'UAS', 'bobot_nilai' => 15.00],
                 ];
 
                 foreach ($sub_items as $sub) {
@@ -2134,17 +2269,50 @@ class M_obe extends CI_Model
 
     public function get_cpl_mk_matrix_data($prodi_id)
     {
+        $prodi = $this->get_prodi((int)$prodi_id);
+        $prodi_name = $prodi ? $prodi->nama_prodi : 'Teknik Informatika';
+        $kode_prodi = $prodi ? strtoupper(trim($prodi->kode_prodi)) : 'TI';
+
         $cpls = $this->get_cpl_list($prodi_id);
+
+        // Ambil MK yang ditawarkan pada prodi ini beserta semester-nya agar tampil di urutan teratas
+        $prodi_mk_sem = [];
+        $pm_rows = $this->db->select('UPPER(TRIM(kode_mk)) AS kode_key, MIN(semester) AS min_smt')
+                            ->from('penawaran_matakuliah')
+                            ->where('aktif', 1)
+                            ->like('prodi', $prodi_name)
+                            ->group_by('UPPER(TRIM(kode_mk))')
+                            ->get()
+                            ->result();
+        foreach ($pm_rows as $pm) {
+            $prodi_mk_sem[$pm->kode_key] = (int)$pm->min_smt;
+        }
+
         $mks = $this->db->select('id, kode, nama')->order_by('kode', 'ASC')->get('mata_kuliah')->result();
 
         $cpl_ids = array_column($cpls, 'id');
         $weights = [];
+        $irm_levels = [];
         $total_per_cpl = [];
+        $irm_counts_per_cpl = [];
+        $mapped_mk_ids = [];
 
         if (!empty($cpl_ids)) {
             $rows = $this->db->where_in('cpl_id', $cpl_ids)->get('cpl_mk')->result();
             foreach ($rows as $r) {
-                $weights[$r->cpl_id . '_' . $r->mata_kuliah_id] = (float)$r->bobot_cpl;
+                $key = $r->cpl_id . '_' . $r->mata_kuliah_id;
+                $weights[$key] = (float)$r->bobot_cpl;
+                $lvl = !empty($r->level_irm) ? strtoupper(trim($r->level_irm)) : null;
+                if (in_array($lvl, ['I', 'R', 'M'], true)) {
+                    $irm_levels[$key] = $lvl;
+                    $mapped_mk_ids[(int)$r->mata_kuliah_id] = true;
+                    if (!isset($irm_counts_per_cpl[$r->cpl_id])) {
+                        $irm_counts_per_cpl[$r->cpl_id] = ['I' => 0, 'R' => 0, 'M' => 0];
+                    }
+                    $irm_counts_per_cpl[$r->cpl_id][$lvl]++;
+                } elseif ((float)$r->bobot_cpl > 0) {
+                    $mapped_mk_ids[(int)$r->mata_kuliah_id] = true;
+                }
                 if (!isset($total_per_cpl[$r->cpl_id])) {
                     $total_per_cpl[$r->cpl_id] = 0.00;
                 }
@@ -2152,25 +2320,85 @@ class M_obe extends CI_Model
             }
         }
 
+        foreach ($mks as &$mk) {
+            $kode_key = strtoupper(trim($mk->kode));
+            $is_in_prodi = isset($prodi_mk_sem[$kode_key]) || ($kode_prodi !== '' && strpos($kode_key, $kode_prodi) === 0);
+            $mk->is_prodi_mk = $is_in_prodi;
+            $mk->is_mapped_any = isset($mapped_mk_ids[(int)$mk->id]);
+            $mk->semester = $prodi_mk_sem[$kode_key] ?? 99;
+        }
+        unset($mk);
+
+        // Urutkan: MK prodi ini (per semester & kode) terlebih dahulu, lalu MK terpetakan, lalu lainnya
+        usort($mks, function ($a, $b) {
+            $rankA = $a->is_prodi_mk ? 0 : ($a->is_mapped_any ? 1 : 2);
+            $rankB = $b->is_prodi_mk ? 0 : ($b->is_mapped_any ? 1 : 2);
+            if ($rankA !== $rankB) return $rankA - $rankB;
+            if ($a->semester !== $b->semester) return $a->semester - $b->semester;
+            return strcmp($a->kode, $b->kode);
+        });
+
         foreach ($cpls as &$c) {
             $tot = $total_per_cpl[$c->id] ?? 0.00;
             $c->total_bobot = $tot;
             $c->is_valid_100 = (abs($tot - 100.00) < 0.01);
+            $c->irm_counts = $irm_counts_per_cpl[$c->id] ?? ['I' => 0, 'R' => 0, 'M' => 0];
         }
+        unset($c);
 
         return [
             'cpls' => $cpls,
             'mata_kuliah' => $mks,
-            'weights' => $weights
+            'weights' => $weights,
+            'irm_levels' => $irm_levels
         ];
     }
 
-    public function save_cpl_mk_matrix($cpl_id, $mk_weights = [])
+    public function save_cpl_mk_matrix($cpl_id, $mk_weights = [], $mk_irm = [])
     {
         $cpl_id = (int)$cpl_id;
+        $valid_irms = ['I', 'R', 'M'];
+        $irm_points = ['I' => 1, 'R' => 2, 'M' => 3];
+
+        // Normalisasi input IRM
+        $clean_irm = [];
+        foreach ($mk_irm as $mk_id => $lvl) {
+            $u = strtoupper(trim((string)$lvl));
+            if (in_array($u, $valid_irms, true)) {
+                $clean_irm[(int)$mk_id] = $u;
+            }
+        }
+
+        // Normalisasi bobot
+        $clean_weights = [];
         $total_bobot = 0.00;
         foreach ($mk_weights as $mk_id => $val) {
-            $total_bobot += (float)$val;
+            $b = round((float)$val, 2);
+            if ($b > 0) {
+                $clean_weights[(int)$mk_id] = $b;
+                $total_bobot += $b;
+            }
+        }
+
+        // Jika Kaprodi memilih IRM tetapi belum mengisi angka bobot, hitung otomatis proporsional (I=1, R=2, M=3) = 100%
+        if ($total_bobot <= 0 && !empty($clean_irm)) {
+            $sum_pts = 0;
+            foreach ($clean_irm as $mk_id => $lvl) {
+                $sum_pts += $irm_points[$lvl];
+            }
+            $mk_ids = array_keys($clean_irm);
+            $running = 0.00;
+            $last_idx = count($mk_ids) - 1;
+            foreach ($mk_ids as $idx => $mk_id) {
+                if ($idx === $last_idx) {
+                    $b = round(100.00 - $running, 2);
+                } else {
+                    $b = round(($irm_points[$clean_irm[$mk_id]] / $sum_pts) * 100.00, 2);
+                    $running += $b;
+                }
+                $clean_weights[$mk_id] = $b;
+            }
+            $total_bobot = 100.00;
         }
 
         // VALIDASI WAJIB: Total bobot_cpl dari semua MK yang terhubung ke satu CPL harus tepat 100%!
@@ -2182,22 +2410,159 @@ class M_obe extends CI_Model
             ];
         }
 
-        $this->db->where('cpl_id', $cpl_id)->delete('cpl_mk');
-        foreach ($mk_weights as $mk_id => $val) {
-            $b = (float)$val;
-            if ($b > 0) {
-                $this->db->insert('cpl_mk', [
-                    'cpl_id' => $cpl_id,
-                    'mata_kuliah_id' => (int)$mk_id,
-                    'bobot_cpl' => $b
+        // Ambil baris eksisting agar cpl_mk.id tetap terjaga untuk CPMK yang sudah terhubung
+        $existing_rows = $this->db->where('cpl_id', $cpl_id)->get('cpl_mk')->result();
+        $existing_map = [];
+        foreach ($existing_rows as $er) {
+            $existing_map[(int)$er->mata_kuliah_id] = $er;
+        }
+
+        $active_mk_ids = [];
+        foreach ($clean_weights as $mk_id => $b) {
+            if ($b <= 0) {
+                continue;
+            }
+            $active_mk_ids[] = (int)$mk_id;
+            $lvl = $clean_irm[$mk_id] ?? ($b <= 25.0 ? 'I' : ($b <= 35.0 ? 'R' : 'M'));
+
+            if (isset($existing_map[$mk_id])) {
+                $this->db->where('id', (int)$existing_map[$mk_id]->id)->update('cpl_mk', [
+                    'bobot_cpl' => $b,
+                    'level_irm' => $lvl,
+                    'updated_at' => date('Y-m-d H:i:s')
                 ]);
+            } else {
+                $this->db->insert('cpl_mk', [
+                    'cpl_id'         => $cpl_id,
+                    'mata_kuliah_id' => (int)$mk_id,
+                    'bobot_cpl'      => $b,
+                    'level_irm'      => $lvl
+                ]);
+            }
+        }
+
+        // Bersihkan MK yang tidak lagi dipilih (pertahankan baris jika sedang dipakai CPMK, cukup nolkan bobot & IRM)
+        foreach ($existing_map as $old_mk_id => $old_row) {
+            if (!in_array((int)$old_mk_id, $active_mk_ids, true)) {
+                $used_by_cpmk = $this->db->where('cpl_mk_id', (int)$old_row->id)->count_all_results('cpmk');
+                if ($used_by_cpmk > 0) {
+                    $this->db->where('id', (int)$old_row->id)->update('cpl_mk', [
+                        'bobot_cpl' => 0.00,
+                        'level_irm' => null,
+                        'updated_at' => date('Y-m-d H:i:s')
+                    ]);
+                } else {
+                    $this->db->where('id', (int)$old_row->id)->delete('cpl_mk');
+                }
             }
         }
 
         return [
             'success' => true,
-            'message' => 'Matriks CPL-MK berhasil disimpan dengan total bobot tepat 100.00%.',
+            'message' => 'Matriks CPL-MK & level IRM berhasil disimpan dengan total bobot tepat 100.00%.',
             'current_total' => $total_bobot
+        ];
+    }
+
+    /**
+     * Perbarui / tetapkan level IRM (I / R / M / kosong) secara langsung oleh Kaprodi pada sel Matriks CPL-MK
+     * dan hitung ulang bobot CPL kolom tersebut secara proporsional (I=1, R=2, M=3) agar tepat 100%.
+     */
+    public function update_cpl_mk_irm($cpl_id, $mata_kuliah_id, $level_irm)
+    {
+        $cpl_id = (int)$cpl_id;
+        $mata_kuliah_id = (int)$mata_kuliah_id;
+        $lvl = strtoupper(trim((string)$level_irm));
+        $irm_points = ['I' => 1, 'R' => 2, 'M' => 3];
+
+        if ($cpl_id <= 0 || $mata_kuliah_id <= 0) {
+            return ['success' => false, 'message' => 'CPL atau Mata Kuliah tidak valid.'];
+        }
+
+        if ($lvl !== '' && !in_array($lvl, ['I', 'R', 'M'], true)) {
+            return ['success' => false, 'message' => 'Level IRM tidak valid. Pilih I (Introduced), R (Reinforced), M (Mastered), atau kosong (-).'];
+        }
+
+        $row = $this->db->where('cpl_id', $cpl_id)
+                        ->where('mata_kuliah_id', $mata_kuliah_id)
+                        ->get('cpl_mk')
+                        ->row();
+
+        if ($lvl === '') {
+            if ($row) {
+                $used_by_cpmk = $this->db->where('cpl_mk_id', (int)$row->id)->count_all_results('cpmk');
+                if ($used_by_cpmk > 0) {
+                    $this->db->where('id', (int)$row->id)->update('cpl_mk', [
+                        'bobot_cpl'  => 0.00,
+                        'level_irm'  => null,
+                        'updated_at' => date('Y-m-d H:i:s')
+                    ]);
+                } else {
+                    $this->db->where('id', (int)$row->id)->delete('cpl_mk');
+                }
+            }
+        } else {
+            if ($row) {
+                $this->db->where('id', (int)$row->id)->update('cpl_mk', [
+                    'level_irm'  => $lvl,
+                    'updated_at' => date('Y-m-d H:i:s')
+                ]);
+            } else {
+                $this->db->insert('cpl_mk', [
+                    'cpl_id'         => $cpl_id,
+                    'mata_kuliah_id' => $mata_kuliah_id,
+                    'bobot_cpl'      => 0.00,
+                    'level_irm'      => $lvl
+                ]);
+            }
+        }
+
+        // Hitung ulang bobot proporsional untuk seluruh baris yang memiliki IRM pada CPL ini (I=1, R=2, M=3 => 100%)
+        $active_rows = $this->db->where('cpl_id', $cpl_id)
+                                ->where_in('level_irm', ['I', 'R', 'M'])
+                                ->order_by('id', 'ASC')
+                                ->get('cpl_mk')
+                                ->result();
+
+        $weights_map = [];
+        $irm_counts = ['I' => 0, 'R' => 0, 'M' => 0];
+        $total_bobot = 0.00;
+
+        if (!empty($active_rows)) {
+            $sum_pts = 0;
+            foreach ($active_rows as $ar) {
+                $u = strtoupper(trim((string)$ar->level_irm));
+                $sum_pts += $irm_points[$u];
+                $irm_counts[$u]++;
+            }
+
+            $running = 0.00;
+            $last_idx = count($active_rows) - 1;
+            foreach ($active_rows as $idx => $ar) {
+                $u = strtoupper(trim((string)$ar->level_irm));
+                if ($idx === $last_idx) {
+                    $b = round(100.00 - $running, 2);
+                } else {
+                    $b = round(($irm_points[$u] / $sum_pts) * 100.00, 2);
+                    $running = round($running + $b, 2);
+                }
+                $this->db->where('id', (int)$ar->id)->update('cpl_mk', [
+                    'bobot_cpl'  => $b,
+                    'updated_at' => date('Y-m-d H:i:s')
+                ]);
+                $weights_map[(int)$ar->mata_kuliah_id] = $b;
+                $total_bobot = round($total_bobot + $b, 2);
+            }
+        }
+
+        return [
+            'success'      => true,
+            'message'      => $lvl !== '' ? ('Level IRM berhasil ditetapkan ke ' . $lvl . ' (bobot CPL otomatis disesuaikan ke 100%).') : 'Pemetaan IRM dihapus dan bobot CPL disesuaikan ulang.',
+            'cpl_id'       => $cpl_id,
+            'total_bobot'  => $total_bobot,
+            'is_valid_100' => (abs($total_bobot - 100.00) < 0.01),
+            'irm_counts'   => $irm_counts,
+            'weights'      => $weights_map
         ];
     }
 
@@ -2207,13 +2572,387 @@ class M_obe extends CI_Model
 
     public function get_cpl_dititipkan_ke_mk($mata_kuliah_id)
     {
-        return $this->db->select('cpl_mk.id as cpl_mk_id, cpl_mk.bobot_cpl, cpl.id as cpl_id, cpl.kode_cpl, cpl.kategori, cpl.deskripsi')
+        return $this->db->select('cpl_mk.id as cpl_mk_id, cpl_mk.bobot_cpl, cpl_mk.level_irm, cpl.id as cpl_id, cpl.kode_cpl, cpl.kategori, cpl.deskripsi')
                         ->from('cpl_mk')
                         ->join('cpl', 'cpl.id = cpl_mk.cpl_id', 'inner')
                         ->where('cpl_mk.mata_kuliah_id', (int)$mata_kuliah_id)
                         ->order_by('cpl.kode_cpl', 'ASC')
                         ->get()
                         ->result();
+    }
+
+    /**
+     * Ambil semua CPL yang dibuat oleh Prodi untuk mata kuliah tertentu,
+     * disertai informasi apakah sudah terpetakan di matriks cpl_mk (beserta bobotnya).
+     */
+    public function get_prodi_cpls_for_mk($mata_kuliah_id, $fallback_prodi_name = null, $fallback_prodi_id = null)
+    {
+        $mata_kuliah_id = (int)$mata_kuliah_id;
+        $mk = $this->db->where('id', $mata_kuliah_id)->get('mata_kuliah')->row();
+        if (!$mk) {
+            return [];
+        }
+
+        // 1. Tentukan prodi_id mata kuliah dari penawaran_matakuliah, prefix kode MK, atau fallback prodi user
+        $prodi_id = null;
+        $penawaran = $this->db->select('prodi')
+                              ->where('UPPER(TRIM(kode_mk))', strtoupper(trim($mk->kode)))
+                              ->where('prodi IS NOT NULL', null, false)
+                              ->where('prodi !=', '')
+                              ->where('prodi !=', 'Umum')
+                              ->limit(1)
+                              ->get('penawaran_matakuliah')
+                              ->row();
+
+        if ($penawaran && !empty($penawaran->prodi)) {
+            $prodi_row = $this->db->like('nama_prodi', trim($penawaran->prodi))->get('prodi')->row();
+            if ($prodi_row) {
+                $prodi_id = (int)$prodi_row->id;
+            }
+        }
+
+        if (!$prodi_id && !empty($mk->kode)) {
+            $kode_upper = strtoupper(trim($mk->kode));
+            $prefix_map = ['TI' => 'TI', 'SI' => 'SI', 'MI' => 'MI', 'AK' => 'AK'];
+            foreach ($prefix_map as $prefix => $kode_prodi) {
+                if (strpos($kode_upper, $prefix) === 0) {
+                    $prodi_row = $this->db->where('kode_prodi', $kode_prodi)->get('prodi')->row();
+                    if ($prodi_row) {
+                        $prodi_id = (int)$prodi_row->id;
+                    }
+                    break;
+                }
+            }
+        }
+
+        if (!$prodi_id && !empty($fallback_prodi_id)) {
+            $prodi_id = (int)$fallback_prodi_id;
+        }
+
+        if (!$prodi_id && !empty($fallback_prodi_name) && strcasecmp(trim($fallback_prodi_name), 'Umum') !== 0) {
+            $prodi_row = $this->db->like('nama_prodi', trim($fallback_prodi_name))->get('prodi')->row();
+            if ($prodi_row) {
+                $prodi_id = (int)$prodi_row->id;
+            }
+        }
+
+        // Pastikan prodi yang ditemukan memiliki CPL; jika belum punya, gunakan prodi user lalu prodi default (jangan campur semua prodi)
+        $filter_prodi_ids = [];
+        if ($prodi_id) {
+            $cnt = $this->db->where('prodi_id', $prodi_id)->count_all_results('cpl');
+            if ($cnt > 0) {
+                $filter_prodi_ids[] = $prodi_id;
+            }
+        }
+
+        if (empty($filter_prodi_ids) && !empty($fallback_prodi_id)) {
+            $cnt = $this->db->where('prodi_id', (int)$fallback_prodi_id)->count_all_results('cpl');
+            if ($cnt > 0) {
+                $filter_prodi_ids[] = (int)$fallback_prodi_id;
+            }
+        }
+
+        if (empty($filter_prodi_ids) && !empty($fallback_prodi_name) && strcasecmp(trim($fallback_prodi_name), 'Umum') !== 0) {
+            $fb_prodi = $this->db->like('nama_prodi', trim($fallback_prodi_name))->get('prodi')->row();
+            if ($fb_prodi) {
+                $cnt = $this->db->where('prodi_id', (int)$fb_prodi->id)->count_all_results('cpl');
+                if ($cnt > 0) {
+                    $filter_prodi_ids[] = (int)$fb_prodi->id;
+                }
+            }
+        }
+
+        if (empty($filter_prodi_ids)) {
+            $default_cpl_prodi = $this->db->select('prodi_id')->order_by('prodi_id', 'ASC')->limit(1)->get('cpl')->row();
+            if ($default_cpl_prodi && !empty($default_cpl_prodi->prodi_id)) {
+                $filter_prodi_ids[] = (int)$default_cpl_prodi->prodi_id;
+            }
+        }
+
+        // Sertakan juga prodi dari CPL yang mungkin sudah terlanjur terhubung di cpl_mk untuk MK ini
+        $existing_prodi_rows = $this->db->distinct()
+                                        ->select('cpl.prodi_id')
+                                        ->from('cpl_mk')
+                                        ->join('cpl', 'cpl.id = cpl_mk.cpl_id', 'inner')
+                                        ->where('cpl_mk.mata_kuliah_id', $mata_kuliah_id)
+                                        ->get()
+                                        ->result();
+        foreach ($existing_prodi_rows as $ep) {
+            if (!empty($filter_prodi_ids) && !in_array((int)$ep->prodi_id, $filter_prodi_ids, true)) {
+                $filter_prodi_ids[] = (int)$ep->prodi_id;
+            }
+        }
+
+        $this->db->select('cpl.id as cpl_id, cpl.prodi_id, cpl.kode_cpl, cpl.kategori, cpl.deskripsi, prodi.nama_prodi, cpl_mk.id as cpl_mk_id, COALESCE(cpl_mk.bobot_cpl, 0) as bobot_cpl, cpl_mk.level_irm')
+                 ->from('cpl')
+                 ->join('prodi', 'prodi.id = cpl.prodi_id', 'left')
+                 ->join('cpl_mk', 'cpl_mk.cpl_id = cpl.id AND cpl_mk.mata_kuliah_id = ' . $mata_kuliah_id, 'left');
+
+        if (!empty($filter_prodi_ids)) {
+            $this->db->where_in('cpl.prodi_id', $filter_prodi_ids);
+        }
+
+        $rows = $this->db->order_by('cpl.prodi_id', 'ASC')
+                         ->order_by('cpl.kode_cpl', 'ASC')
+                         ->get()
+                         ->result();
+
+        foreach ($rows as &$r) {
+            $r->cpl_id = (int)$r->cpl_id;
+            $r->cpl_mk_id = !empty($r->cpl_mk_id) ? (int)$r->cpl_mk_id : null;
+            $r->bobot_cpl = (float)$r->bobot_cpl;
+            $r->is_mapped_to_mk = ($r->cpl_mk_id !== null && $r->bobot_cpl > 0);
+        }
+
+        return $rows;
+    }
+
+    /**
+     * Pastikan pasangan (cpl_id, mata_kuliah_id) memiliki baris di tabel cpl_mk
+     * agar CPMK dapat terhubung tanpa merusak total bobot Matriks CPL-MK.
+     */
+    public function ensure_cpl_mk_link($cpl_id, $mata_kuliah_id)
+    {
+        $cpl_id = (int)$cpl_id;
+        $mata_kuliah_id = (int)$mata_kuliah_id;
+        if ($cpl_id <= 0 || $mata_kuliah_id <= 0) {
+            return 0;
+        }
+
+        $cpl_exists = $this->db->where('id', $cpl_id)->count_all_results('cpl');
+        if ($cpl_exists <= 0) {
+            return 0;
+        }
+
+        $existing = $this->db->where('cpl_id', $cpl_id)
+                             ->where('mata_kuliah_id', $mata_kuliah_id)
+                             ->get('cpl_mk')
+                             ->row();
+        if ($existing) {
+            return (int)$existing->id;
+        }
+
+        $this->db->insert('cpl_mk', [
+            'cpl_id'         => $cpl_id,
+            'mata_kuliah_id' => $mata_kuliah_id,
+            'bobot_cpl'      => 0.00
+        ]);
+
+        return (int)$this->db->insert_id();
+    }
+
+    /**
+     * Daftar dosen (role = 4) beserta beban kelas yang sedang diampu
+     */
+    public function get_prodi_lecturers($prodi_id = null, $prodi_name = null)
+    {
+        if (empty($prodi_name) && !empty($prodi_id)) {
+            $p = $this->get_prodi((int)$prodi_id);
+            if ($p) {
+                $prodi_name = $p->nama_prodi;
+            }
+        }
+
+        $sql = "
+            SELECT b.id, b.nim, b.nama_lengkap, b.email, b.prodi, b.fakultas, b.telepon, b.is_kaprodi,
+                   COALESCE(pm.total_kelas, 0) AS total_kelas_diampu,
+                   COALESCE(pm.total_mk, 0) AS total_mk_diampu
+            FROM akun_biro b
+            LEFT JOIN (
+                SELECT dosen_id,
+                       COUNT(id) AS total_kelas,
+                       COUNT(DISTINCT kode_mk) AS total_mk
+                FROM penawaran_matakuliah
+                WHERE aktif = 1
+                  AND kode_mk NOT REGEXP '^(TI|KU|MKU)-[0-9]{3}'
+                GROUP BY dosen_id
+            ) pm ON pm.dosen_id = b.id
+            WHERE b.role = 4
+              AND b.deleted_at IS NULL
+            ORDER BY CASE WHEN b.prodi LIKE ? THEN 0 ELSE 1 END, b.nama_lengkap ASC
+        ";
+
+        $like_prodi = !empty($prodi_name) ? ('%' . $prodi_name . '%') : '%';
+        return $this->db->query($sql, [$like_prodi])->result();
+    }
+
+    /**
+     * Daftar kelas / penawaran mata kuliah milik Prodi beserta dosen pengampu & status OBE-nya
+     */
+    public function get_prodi_course_assignments($prodi_id = 1)
+    {
+        $prodi = $this->get_prodi((int)$prodi_id);
+        $prodi_name = $prodi ? $prodi->nama_prodi : 'Teknik Informatika';
+
+        $sql = "
+            SELECT p.id, p.kode_mk, p.nama_mk, p.prodi, p.semester, p.sks, p.kelas,
+                   p.tahun_akademik, p.semester_akademik, p.hari, p.ruangan, p.dosen_id,
+                   b.nama_lengkap AS nama_dosen, b.email AS email_dosen,
+                   mk.id AS mk_id,
+                   COALESCE(mk.status_rps, 'draft') AS status_rps,
+                   COALESCE(rps.status, 'DRAFT') AS rps_status,
+                   COALESCE(cpl_info.total_cpl, 0) AS total_cpl,
+                   COALESCE(sub_info.total_cpmk, 0) AS total_cpmk,
+                   COALESCE(sub_info.total_sub_cpmk, 0) AS total_sub_cpmk,
+                   COALESCE(sub_info.total_bobot_sub_cpmk, 0) AS total_bobot_sub_cpmk
+            FROM penawaran_matakuliah p
+            LEFT JOIN akun_biro b ON b.id = p.dosen_id
+            LEFT JOIN mata_kuliah mk ON UPPER(TRIM(mk.kode)) = UPPER(TRIM(p.kode_mk))
+            LEFT JOIN rps_status rps ON rps.mata_kuliah_id = mk.id
+            LEFT JOIN (
+                SELECT mata_kuliah_id, COUNT(DISTINCT cpl_id) AS total_cpl
+                FROM cpl_mk
+                GROUP BY mata_kuliah_id
+            ) cpl_info ON cpl_info.mata_kuliah_id = mk.id
+            LEFT JOIN (
+                SELECT COALESCE(NULLIF(c.mata_kuliah_id, 0), c.mk_id) AS mk_target_id,
+                       COUNT(DISTINCT c.id) AS total_cpmk,
+                       COUNT(s.id) AS total_sub_cpmk,
+                       COALESCE(SUM(s.bobot_nilai), 0) AS total_bobot_sub_cpmk
+                FROM cpmk c
+                LEFT JOIN sub_cpmk s ON s.cpmk_id = c.id
+                GROUP BY COALESCE(NULLIF(c.mata_kuliah_id, 0), c.mk_id)
+            ) sub_info ON sub_info.mk_target_id = mk.id
+            WHERE p.aktif = 1
+              AND p.kode_mk NOT REGEXP '^(TI|KU|MKU)-[0-9]{3}'
+              AND p.prodi LIKE ?
+            ORDER BY p.semester ASC, p.nama_mk ASC, p.kelas ASC
+        ";
+
+        $rows = $this->db->query($sql, ['%' . $prodi_name . '%'])->result();
+        foreach ($rows as &$r) {
+            $r->mk_id = !empty($r->mk_id) ? (int)$r->mk_id : 0;
+            $r->total_bobot_sub_cpmk = round((float)$r->total_bobot_sub_cpmk, 2);
+            $r->is_bobot_100 = (abs($r->total_bobot_sub_cpmk - 100.0) <= 0.05);
+            $status_upper = strtoupper(!empty($r->rps_status) ? $r->rps_status : $r->status_rps);
+            $r->is_rps_published = ($status_upper === 'PUBLISHED' && $r->is_bobot_100 && (int)$r->total_sub_cpmk > 0);
+        }
+
+        return $rows;
+    }
+
+    /**
+     * Menetapkan / mengganti dosen pengampu untuk suatu kelas penawaran mata kuliah
+     */
+    public function assign_lecturer_to_penawaran($penawaran_id, $dosen_id)
+    {
+        $penawaran_id = (int)$penawaran_id;
+        $dosen_id = (int)$dosen_id;
+
+        if ($penawaran_id <= 0 || $dosen_id <= 0) {
+            return ['success' => false, 'message' => 'Kelas mata kuliah dan dosen pengampu wajib dipilih.'];
+        }
+
+        $penawaran = $this->db->where('id', $penawaran_id)->get('penawaran_matakuliah')->row();
+        if (!$penawaran) {
+            return ['success' => false, 'message' => 'Data kelas penawaran mata kuliah tidak ditemukan.'];
+        }
+
+        $dosen = $this->db->where('id', $dosen_id)
+                          ->where('role', 4)
+                          ->where('deleted_at IS NULL', null, false)
+                          ->get('akun_biro')
+                          ->row();
+        if (!$dosen) {
+            return ['success' => false, 'message' => 'Akun dosen tidak ditemukan atau tidak aktif.'];
+        }
+
+        $this->db->where('id', $penawaran_id)->update('penawaran_matakuliah', [
+            'dosen_id'   => $dosen_id,
+            'updated_at' => date('Y-m-d H:i:s')
+        ]);
+
+        return [
+            'success' => true,
+            'message' => 'Dosen pengampu mata kuliah "' . $penawaran->nama_mk . ' (' . $penawaran->kelas . ')" berhasil ditetapkan ke ' . $dosen->nama_lengkap . '.'
+        ];
+    }
+
+    /**
+     * Menambahkan plotting kelas / penawaran mata kuliah baru sekaligus dosen pengampunya
+     */
+    public function create_course_assignment_offering($payload)
+    {
+        $mk_id = (int)($payload['mata_kuliah_id'] ?? 0);
+        $dosen_id = (int)($payload['dosen_id'] ?? 0);
+        $prodi_id = (int)($payload['prodi_id'] ?? 1);
+
+        $mk = $this->db->where('id', $mk_id)->get('mata_kuliah')->row();
+        if (!$mk) {
+            return ['success' => false, 'message' => 'Mata kuliah tidak ditemukan di katalog master.'];
+        }
+
+        $dosen = $this->db->where('id', $dosen_id)
+                          ->where('role', 4)
+                          ->where('deleted_at IS NULL', null, false)
+                          ->get('akun_biro')
+                          ->row();
+        if (!$dosen) {
+            return ['success' => false, 'message' => 'Dosen pengampu tidak valid.'];
+        }
+
+        $prodi = $this->get_prodi($prodi_id);
+        $prodi_name = $prodi ? $prodi->nama_prodi : 'Teknik Informatika';
+
+        $kelas = trim((string)($payload['kelas'] ?? ''));
+        if ($kelas === '') {
+            $kode_p = $prodi ? strtoupper($prodi->kode_prodi) : 'TI';
+            $kelas = $kode_p . '-' . max(1, (int)($payload['semester'] ?? 1)) . 'A';
+        }
+
+        $tahun_akademik = trim((string)($payload['tahun_akademik'] ?? '2025/2026')) ?: '2025/2026';
+        $semester_akademik = in_array($payload['semester_akademik'] ?? '', ['Ganjil', 'Genap'], true)
+            ? $payload['semester_akademik']
+            : 'Ganjil';
+
+        // Cek duplikasi penawaran yang sama (kode_mk + kelas + periode)
+        $dup = $this->db->where('UPPER(TRIM(kode_mk))', strtoupper(trim($mk->kode)))
+                        ->where('kelas', $kelas)
+                        ->where('tahun_akademik', $tahun_akademik)
+                        ->where('semester_akademik', $semester_akademik)
+                        ->where('aktif', 1)
+                        ->get('penawaran_matakuliah')
+                        ->row();
+
+        if ($dup) {
+            $this->db->where('id', (int)$dup->id)->update('penawaran_matakuliah', [
+                'dosen_id'   => $dosen_id,
+                'updated_at' => date('Y-m-d H:i:s')
+            ]);
+            return [
+                'success' => true,
+                'message' => 'Kelas "' . $mk->nama . ' (' . $kelas . ')" pada periode ini sudah ada, sehingga dosen pengampu langsung diperbarui ke ' . $dosen->nama_lengkap . '.'
+            ];
+        }
+
+        $allowed_hari = ['Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
+        $hari = in_array($payload['hari'] ?? '', $allowed_hari, true) ? $payload['hari'] : 'Senin';
+
+        $insert_data = [
+            'kode_mk'           => $mk->kode,
+            'nama_mk'           => $mk->nama,
+            'prodi'             => $prodi_name,
+            'semester'          => max(1, min(8, (int)($payload['semester'] ?? 1))),
+            'tahun_akademik'    => $tahun_akademik,
+            'semester_akademik' => $semester_akademik,
+            'sks'               => max(1, min(6, (int)($payload['sks'] ?? 3))),
+            'kelas'             => $kelas,
+            'hari'              => $hari,
+            'waktu_mulai'       => '08:00:00',
+            'waktu_selesai'     => '10:30:00',
+            'ruangan'           => trim((string)($payload['ruangan'] ?? 'Ruang Kelas Prodi')) ?: 'Ruang Kelas Prodi',
+            'dosen_id'          => $dosen_id,
+            'jenis_mk'          => 'Wajib',
+            'kuota'             => 40,
+            'aktif'             => 1
+        ];
+
+        $this->db->insert('penawaran_matakuliah', $insert_data);
+
+        return [
+            'success' => true,
+            'message' => 'Plotting mata kuliah "' . $mk->nama . ' (' . $kelas . ')" berhasil ditambahkan untuk dosen ' . $dosen->nama_lengkap . '.'
+        ];
     }
 
     /**
@@ -2229,9 +2968,15 @@ class M_obe extends CI_Model
             $assigned_codes = $this->db->distinct()
                                        ->select('kode_mk')
                                        ->where('dosen_id', $dosen_id)
+                                       ->where('aktif', 1)
                                        ->get('penawaran_matakuliah')
                                        ->result_array();
             $codes = array_values(array_unique(array_filter(array_column($assigned_codes, 'kode_mk'))));
+
+            // Jika dosen reguler belum diplot mengampu mata kuliah apa pun, kembalikan kosong
+            if (empty($codes)) {
+                return [];
+            }
         }
 
         // Bangun query mata_kuliah secara terisolasi dan utuh
@@ -2246,9 +2991,31 @@ class M_obe extends CI_Model
         $this->db->order_by('mata_kuliah.kode', 'ASC');
         $courses = $this->db->get()->result();
 
+        // Petakan dosen pengampu aktif per kode_mk agar tampil pada tabel RPS
+        $pengampu_map = [];
+        $pm_rows = $this->db->select('p.kode_mk, b.nama_lengkap')
+                            ->from('penawaran_matakuliah p')
+                            ->join('akun_biro b', 'b.id = p.dosen_id', 'inner')
+                            ->where('p.aktif', 1)
+                            ->get()
+                            ->result();
+        foreach ($pm_rows as $pmr) {
+            $k = strtoupper(trim($pmr->kode_mk));
+            if (!isset($pengampu_map[$k])) {
+                $pengampu_map[$k] = [];
+            }
+            if (!in_array($pmr->nama_lengkap, $pengampu_map[$k], true)) {
+                $pengampu_map[$k][] = $pmr->nama_lengkap;
+            }
+        }
+
         // Hitung CPL & CPMK per MK
         $has_cpmk_mk_id = $this->db->table_exists('cpmk') && $this->db->field_exists('mk_id', 'cpmk');
         foreach ($courses as &$c) {
+            $k_upper = strtoupper(trim($c->kode));
+            $c->dosen_pengampu_list = $pengampu_map[$k_upper] ?? [];
+            $c->dosen_pengampu = !empty($c->dosen_pengampu_list) ? implode(', ', $c->dosen_pengampu_list) : '';
+
             $cpls = $this->get_cpl_dititipkan_ke_mk($c->id);
             $c->cpl_count = count($cpls);
 
@@ -2283,7 +3050,104 @@ class M_obe extends CI_Model
         return $courses;
     }
 
-    public function get_rps_mk($mata_kuliah_id)
+    /**
+     * Parsing string atau array pertemuan (mis. [1,2], "3, 4, 5", "Pertemuan 5-7", "Pertemuan 8 (UTS)")
+     * menjadi daftar integer unik terurut dalam rentang 1..16.
+     */
+    public static function parse_pertemuan_list($raw)
+    {
+        $nums = [];
+
+        if (is_array($raw)) {
+            foreach ($raw as $item) {
+                $n = (int)$item;
+                if ($n >= 1 && $n <= 16) {
+                    $nums[$n] = $n;
+                }
+            }
+            ksort($nums);
+            return array_values($nums);
+        }
+
+        $str = trim((string)$raw);
+        if ($str === '') {
+            return [];
+        }
+
+        // Ekspansi rentang seperti "3-5" atau "9 - 12"
+        if (preg_match_all('/(\d+)\s*[-–]\s*(\d+)/', $str, $range_matches, PREG_SET_ORDER)) {
+            foreach ($range_matches as $rm) {
+                $start = max(1, min(16, (int)$rm[1]));
+                $end = max(1, min(16, (int)$rm[2]));
+                if ($start > $end) {
+                    $tmp = $start;
+                    $start = $end;
+                    $end = $tmp;
+                }
+                for ($k = $start; $k <= $end; $k++) {
+                    $nums[$k] = $k;
+                }
+            }
+        }
+
+        // Tangkap angka satuan yang tersisa (mis. "1, 2" atau "3, 4, 5" atau "8")
+        if (preg_match_all('/\d+/', $str, $single_matches)) {
+            foreach ($single_matches[0] as $m) {
+                $n = (int)$m;
+                if ($n >= 1 && $n <= 16) {
+                    $nums[$n] = $n;
+                }
+            }
+        }
+
+        ksort($nums);
+        return array_values($nums);
+    }
+
+    /**
+     * Format daftar pertemuan [1,2] -> "Pertemuan 1, 2", [3,4,5] -> "Pertemuan 3, 4, 5",
+     * [8] -> "Pertemuan 8 (UTS)", [16] -> "Pertemuan 16 (UAS)".
+     * Otomatis kompres rentang jika melebihi batas 50 karakter kolom VARCHAR(50).
+     */
+    public static function format_pertemuan_label(array $nums)
+    {
+        $clean = self::parse_pertemuan_list($nums);
+        if (empty($clean)) {
+            return '';
+        }
+
+        if (count($clean) === 1) {
+            $p = $clean[0];
+            if ($p === 8) return 'Pertemuan 8 (UTS)';
+            if ($p === 16) return 'Pertemuan 16 (UAS)';
+            return 'Pertemuan ' . $p;
+        }
+
+        $label = 'Pertemuan ' . implode(', ', $clean);
+        if (strlen($label) <= 50) {
+            return $label;
+        }
+
+        // Kompres menjadi rentang berurutan agar selalu muat di VARCHAR(50)
+        $parts = [];
+        $start = $clean[0];
+        $prev = $clean[0];
+        $cnt = count($clean);
+        for ($i = 1; $i < $cnt; $i++) {
+            if ($clean[$i] === $prev + 1) {
+                $prev = $clean[$i];
+            } else {
+                $parts[] = ($start === $prev) ? (string)$start : ($start . '-' . $prev);
+                $start = $clean[$i];
+                $prev = $clean[$i];
+            }
+        }
+        $parts[] = ($start === $prev) ? (string)$start : ($start . '-' . $prev);
+
+        return 'Pertemuan ' . implode(', ', $parts);
+    }
+
+    public function get_rps_mk($mata_kuliah_id, $fallback_prodi_name = null, $fallback_prodi_id = null)
     {
         $mk = $this->db->where('id', (int)$mata_kuliah_id)->get('mata_kuliah')->row();
         if (!$mk) {
@@ -2291,8 +3155,9 @@ class M_obe extends CI_Model
         }
 
         $cpls = $this->get_cpl_dititipkan_ke_mk($mata_kuliah_id);
+        $prodi_cpls = $this->get_prodi_cpls_for_mk($mata_kuliah_id, $fallback_prodi_name, $fallback_prodi_id);
 
-        $cpmks = $this->db->select('cpmk.*, cpl.kode_cpl, cpl.kategori, cpl_mk.bobot_cpl')
+        $cpmks = $this->db->select('cpmk.*, cpl.id as cpl_id, cpl.kode_cpl, cpl.kategori, cpl_mk.bobot_cpl, cpl_mk.level_irm')
                           ->from('cpmk')
                           ->join('cpl_mk', 'cpl_mk.id = cpmk.cpl_mk_id', 'left')
                           ->join('cpl', 'cpl.id = cpl_mk.cpl_id', 'left')
@@ -2314,15 +3179,21 @@ class M_obe extends CI_Model
                                  ->from('sub_cpmk')
                                  ->join('cpmk', 'cpmk.id = sub_cpmk.cpmk_id')
                                  ->where_in('sub_cpmk.cpmk_id', $cpmk_ids)
-                                 ->order_by('sub_cpmk.kode_sub', 'ASC')
+                                 ->order_by('sub_cpmk.id', 'ASC')
                                  ->get()
                                  ->result();
+            usort($sub_rows, function ($a, $b) {
+                $ka = $a->kode_sub ?: $a->kode_sub_cpmk;
+                $kb = $b->kode_sub ?: $b->kode_sub_cpmk;
+                return strnatcasecmp((string)$ka, (string)$kb);
+            });
             foreach ($sub_rows as $s) {
                 // Standarisasi field
                 $s->kode_sub = $s->kode_sub ?: $s->kode_sub_cpmk;
                 $s->kode_sub_cpmk = $s->kode_sub;
                 $s->pertemuan_ke = $s->pertemuan_ke ?: $s->minggu_pertemuan;
                 $s->minggu_pertemuan = $s->pertemuan_ke;
+                $s->pertemuan_list = self::parse_pertemuan_list($s->pertemuan_ke);
                 $s->instrumen_evaluasi = $s->instrumen_evaluasi ?: $s->bentuk_evaluasi;
                 $s->bentuk_evaluasi = $s->instrumen_evaluasi;
 
@@ -2332,7 +3203,7 @@ class M_obe extends CI_Model
             }
         }
 
-        // Susun Matriks 16 Pertemuan
+        // Susun Matriks 16 Pertemuan menggunakan daftar pertemuan ter-ekspansi yang akurat
         $matriks_16 = [];
         for ($p = 1; $p <= 16; $p++) {
             $label = 'Pertemuan ' . $p;
@@ -2344,13 +3215,8 @@ class M_obe extends CI_Model
             $instrumens = [];
 
             foreach ($sub_flat as $sub) {
-                $pert_str = (string)$sub->pertemuan_ke;
-                $is_match = false;
-                if ($pert_str === (string)$p) {
-                    $is_match = true;
-                } elseif (preg_match('/(?:^|[^0-9])' . $p . '(?:[^0-9]|$)/', $pert_str)) {
-                    $is_match = true;
-                }
+                $p_list = !empty($sub->pertemuan_list) ? $sub->pertemuan_list : self::parse_pertemuan_list($sub->pertemuan_ke);
+                $is_match = in_array($p, $p_list, true);
 
                 if ($is_match) {
                     $items[] = $sub;
@@ -2377,6 +3243,7 @@ class M_obe extends CI_Model
         return [
             'mata_kuliah'         => $mk,
             'cpls'                => $cpls,
+            'prodi_cpls'          => $prodi_cpls,
             'cpmks'               => $cpmks,
             'sub_cpmks'           => $subs,
             'sub_flat'            => $sub_flat,
@@ -2853,7 +3720,9 @@ class M_obe extends CI_Model
                     $gap_supported_names[] = $item->kode_cpl;
                 }
 
-                $badge_str = $item->kode_cpl . ' (' . round($item->bobot_cpl) . '%)';
+                $badge_str = ((float)$item->bobot_cpl > 0)
+                    ? ($item->kode_cpl . ' (' . round($item->bobot_cpl) . '%)')
+                    : $item->kode_cpl;
                 $cpl_list[] = [
                     'cpl' => $item->kode_cpl,
                     'kode_cpl' => $item->kode_cpl,
@@ -3211,6 +4080,10 @@ class M_obe extends CI_Model
                                  ->get('khs_nilai')
                                  ->row();
 
+        $dosen_row = !empty($penawaran->dosen_id)
+            ? $this->db->select('nama_lengkap')->where('id', (int)$penawaran->dosen_id)->get('akun_biro')->row()
+            : null;
+
         $khs_data = [
             'akun_id' => (int)$krs->akun_id,
             'tahun_akademik' => $krs->tahun_akademik,
@@ -3219,6 +4092,8 @@ class M_obe extends CI_Model
             'kode_mk' => $penawaran->kode_mk,
             'nama_mk' => $penawaran->nama_mk,
             'sks' => (int)$penawaran->sks,
+            'kelas' => $penawaran->kelas ?: 'A',
+            'dosen_pengampu' => $dosen_row ? $dosen_row->nama_lengkap : null,
             'nilai_huruf' => $grade_info['huruf'],
             'nilai_indeks' => $grade_info['indeks'],
             'nilai_angka' => round($nilai_akhir_angka, 2),

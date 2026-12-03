@@ -21,7 +21,8 @@
 </script>
 
 <style>
-    .obe-content-wrapper {
+    .obe-content-wrapper,
+    .obe-modal-wrapper {
         font-family: 'Open Sans', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
     }
     .obe-badge {
@@ -35,6 +36,58 @@
     }
     .progress-bar-glow {
         box-shadow: 0 0 12px rgba(16, 185, 129, 0.4);
+    }
+    .rps-input,
+    .rps-select,
+    .rps-textarea {
+        border: 1px solid #cbd5e1 !important;
+        border-radius: 10px !important;
+        background-color: #ffffff !important;
+        color: #1e293b !important;
+        box-shadow: none !important;
+        transition: border-color 0.15s ease, box-shadow 0.15s ease;
+    }
+    .rps-input:focus,
+    .rps-select:focus,
+    .rps-textarea:focus {
+        border-color: #059669 !important;
+        box-shadow: 0 0 0 3px rgba(5, 150, 105, 0.14) !important;
+        outline: none !important;
+    }
+    .pertemuan-tile {
+        border: 1px solid #cbd5e1;
+        background: #ffffff;
+        color: #334155;
+        border-radius: 10px;
+        padding: 6px 4px;
+        cursor: pointer;
+        user-select: none;
+        transition: all 0.15s ease;
+        position: relative;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        min-height: 44px;
+    }
+    .pertemuan-tile:hover {
+        border-color: #10b981;
+        background: #ecfdf5;
+    }
+    .pertemuan-tile.is-selected {
+        border-color: #059669;
+        background: #059669;
+        color: #ffffff;
+        box-shadow: 0 2px 8px rgba(5, 150, 105, 0.28);
+    }
+    .pertemuan-tile.is-selected .pertemuan-sub-tag {
+        color: #d1fae5 !important;
+    }
+    .pertemuan-tile.is-used-other:not(.is-selected) {
+        background: #f8fafc;
+        border-style: dashed;
+        border-color: #cbd5e1;
+        color: #64748b;
     }
 </style>
 
@@ -97,9 +150,57 @@
                             <h2 class="text-2xl font-bold tracking-tight text-white m-0">
                                 <?= html_escape($mk->kode) ?> - <?= html_escape($mk->nama) ?>
                             </h2>
-                            <p class="text-blue-100 text-sm mt-1 max-w-2xl">
+                            <p class="text-blue-100 text-sm mt-1 max-w-2xl mb-0">
                                 Susun rincian CPMK dan instrumen Sub-CPMK (pertemuan 1–16). Total bobot penilaian wajib tepat 100% untuk publikasi.
                             </p>
+                            <?php
+                                $banner_irms = [];
+                                if (!empty($cpls)) {
+                                    foreach ($cpls as $bc) {
+                                        $b_lvl = !empty($bc->level_irm) ? strtoupper(trim($bc->level_irm)) : '';
+                                        if (in_array($b_lvl, ['I', 'R', 'M'], true)) {
+                                            $banner_irms[] = [
+                                                'kode_cpl' => $bc->kode_cpl,
+                                                'level'    => $b_lvl,
+                                                'bobot'    => (float)($bc->bobot_cpl ?? 0)
+                                            ];
+                                        }
+                                    }
+                                }
+                            ?>
+                            <div class="flex flex-wrap items-center gap-2 mt-3">
+                                <span class="text-[11px] font-bold uppercase tracking-wider text-blue-200/90 flex items-center gap-1">
+                                    <i class="fa fa-sitemap"></i> Nilai IRM:
+                                </span>
+                                <?php if (!empty($banner_irms)): ?>
+                                    <?php foreach ($banner_irms as $bi): ?>
+                                        <?php
+                                            if ($bi['level'] === 'I') {
+                                                $bi_cls = 'bg-sky-400/25 text-sky-100 border-sky-300/40';
+                                                $bi_lbl = 'I - Introduced';
+                                            } elseif ($bi['level'] === 'R') {
+                                                $bi_cls = 'bg-amber-400/25 text-amber-100 border-amber-300/40';
+                                                $bi_lbl = 'R - Reinforced';
+                                            } else {
+                                                $bi_cls = 'bg-emerald-400/25 text-emerald-100 border-emerald-300/40';
+                                                $bi_lbl = 'M - Mastered';
+                                            }
+                                        ?>
+                                        <span class="inline-flex items-center gap-1.5 text-[11px] font-bold px-2.5 py-1 rounded-full border backdrop-blur-xs <?= $bi_cls ?>">
+                                            <span class="font-mono text-white"><?= html_escape($bi['kode_cpl']) ?></span>
+                                            <span class="opacity-60">&bull;</span>
+                                            <span class="font-mono"><?= $bi_lbl ?></span>
+                                            <?php if ($bi['bobot'] > 0): ?>
+                                                <span class="opacity-75 font-mono">(<?= number_format($bi['bobot'], 1) ?>%)</span>
+                                            <?php endif; ?>
+                                        </span>
+                                    <?php endforeach; ?>
+                                <?php else: ?>
+                                    <span class="inline-flex items-center gap-1 text-[11px] font-medium px-2.5 py-1 rounded-full bg-white/10 text-blue-100/80 border border-white/15">
+                                        Belum ditentukan di Matriks CPL–MK
+                                    </span>
+                                <?php endif; ?>
+                            </div>
                         </div>
                         <div class="flex flex-wrap items-center gap-3 shrink-0">
                             <!-- Tombol Publikasikan RPS (Wajib 100%) -->
@@ -108,9 +209,6 @@
                                     <i class="fa fa-paper-plane"></i> Publikasikan RPS
                                 </button>
                             </form>
-                            <button type="button" onclick="openAddCpmkModal()" class="px-4 py-2.5 bg-white text-indigo-700 hover:bg-indigo-50 rounded-xl text-xs font-bold shadow-md transition flex items-center gap-1.5 border-none cursor-pointer">
-                                <i class="fa fa-plus-circle"></i> Tambah CPMK
-                            </button>
                         </div>
                     </div>
                 </div>
@@ -199,13 +297,35 @@
                         <?php foreach ($cpls as $c): ?>
                         <div class="p-3.5 rounded-xl border border-slate-200 bg-slate-50/70 hover:bg-white hover:border-indigo-300 transition shadow-xs flex flex-col justify-between">
                             <div>
-                                <div class="flex items-center justify-between gap-2 mb-1.5">
-                                    <span class="px-2.5 py-0.5 bg-indigo-100 text-indigo-800 rounded font-mono font-bold text-xs">
-                                        <?= html_escape($c->kode_cpl) ?>
-                                    </span>
+                                <div class="flex items-center justify-between gap-2 mb-1.5 flex-wrap">
+                                    <div class="flex items-center gap-1.5">
+                                        <span class="px-2.5 py-0.5 bg-indigo-100 text-indigo-800 rounded font-mono font-bold text-xs">
+                                            <?= html_escape($c->kode_cpl) ?>
+                                        </span>
+                                        <?php
+                                            $irm_lvl = !empty($c->level_irm) ? strtoupper(trim($c->level_irm)) : '';
+                                            $irm_labels = ['I' => 'Introduced', 'R' => 'Reinforced', 'M' => 'Mastered'];
+                                            $irm_styles = [
+                                                'I' => 'bg-sky-100 text-sky-800 border-sky-200',
+                                                'R' => 'bg-amber-100 text-amber-800 border-amber-200',
+                                                'M' => 'bg-emerald-100 text-emerald-800 border-emerald-200',
+                                            ];
+                                        ?>
+                                        <?php if ($irm_lvl !== '' && isset($irm_labels[$irm_lvl])): ?>
+                                        <span class="px-2 py-0.5 rounded font-mono font-bold text-[10px] border <?= $irm_styles[$irm_lvl] ?>" title="Tingkat Penguasaan IRM yang ditetapkan Kaprodi">
+                                            <?= $irm_lvl ?> - <?= $irm_labels[$irm_lvl] ?>
+                                        </span>
+                                        <?php endif; ?>
+                                    </div>
+                                    <?php if ((float)$c->bobot_cpl > 0): ?>
                                     <span class="text-[11px] font-bold text-indigo-600 font-mono bg-white px-2 py-0.5 rounded-full border border-slate-200">
                                         Bobot MK: <?= number_format($c->bobot_cpl, 1) ?>%
                                     </span>
+                                    <?php else: ?>
+                                    <span class="text-[10px] font-semibold text-amber-700 bg-amber-50 px-2 py-0.5 rounded-full border border-amber-200" title="Bobot kontribusi CPL belum diatur di Matriks CPL-MK">
+                                        Bobot Matriks: 0%
+                                    </span>
+                                    <?php endif; ?>
                                 </div>
                                 <span class="text-[11px] font-semibold text-slate-500 block mb-1"><?= html_escape($c->kategori) ?></span>
                                 <p class="text-xs text-slate-700 leading-relaxed m-0"><?= html_escape($c->deskripsi) ?></p>
@@ -253,6 +373,17 @@
                                             <div class="flex items-center gap-2 mb-1">
                                                 <span class="text-xs font-bold text-slate-800">
                                                     Mendukung CPL: <span class="font-mono text-blue-700"><?= html_escape($cpmk->kode_cpl ?: 'CPL Ditugaskan') ?></span>
+                                                    <?php
+                                                        $c_irm = !empty($cpmk->level_irm) ? strtoupper(trim($cpmk->level_irm)) : '';
+                                                        $c_irm_map = [
+                                                            'I' => ['Introduced', 'bg-sky-100 text-sky-800 border-sky-200'],
+                                                            'R' => ['Reinforced', 'bg-amber-100 text-amber-800 border-amber-200'],
+                                                            'M' => ['Mastered', 'bg-emerald-100 text-emerald-800 border-emerald-200'],
+                                                        ];
+                                                    ?>
+                                                    <?php if ($c_irm !== '' && isset($c_irm_map[$c_irm])): ?>
+                                                    <span class="ml-1 px-1.5 py-0.5 rounded font-mono text-[10px] border <?= $c_irm_map[$c_irm][1] ?>"><?= $c_irm ?> - <?= $c_irm_map[$c_irm][0] ?></span>
+                                                    <?php endif; ?>
                                                     <?php if (!empty($cpmk->kategori)): ?>
                                                     <span class="text-slate-400 font-normal">(<?= html_escape($cpmk->kategori) ?>)</span>
                                                     <?php endif; ?>
@@ -303,9 +434,31 @@
                                                     <?= html_escape($sub->deskripsi) ?>
                                                 </td>
                                                 <td class="py-2.5 px-3 text-center">
-                                                    <span class="px-2.5 py-0.5 bg-slate-100 text-slate-700 rounded-full font-semibold text-[11px]">
-                                                        <?= html_escape($sub->pertemuan_ke) ?>
-                                                    </span>
+                                                    <?php $p_nums = !empty($sub->pertemuan_list) ? $sub->pertemuan_list : []; ?>
+                                                    <?php if (!empty($p_nums)): ?>
+                                                        <div class="flex flex-wrap items-center justify-center gap-1">
+                                                            <?php foreach ($p_nums as $pn): ?>
+                                                                <?php
+                                                                    $pBadgeClass = 'bg-indigo-50 text-indigo-700 border-indigo-200';
+                                                                    $pTxt = 'P' . (int)$pn;
+                                                                    if ((int)$pn === 8) {
+                                                                        $pBadgeClass = 'bg-purple-100 text-purple-800 border-purple-200';
+                                                                        $pTxt = 'P8 UTS';
+                                                                    } elseif ((int)$pn === 16) {
+                                                                        $pBadgeClass = 'bg-purple-100 text-purple-800 border-purple-200';
+                                                                        $pTxt = 'P16 UAS';
+                                                                    }
+                                                                ?>
+                                                                <span class="px-2 py-0.5 rounded-md font-mono font-bold text-[10px] border <?= $pBadgeClass ?>" title="Pertemuan <?= (int)$pn ?>">
+                                                                    <?= $pTxt ?>
+                                                                </span>
+                                                            <?php endforeach; ?>
+                                                        </div>
+                                                    <?php else: ?>
+                                                        <span class="px-2.5 py-0.5 bg-slate-100 text-slate-700 rounded-full font-semibold text-[11px]">
+                                                            <?= html_escape($sub->pertemuan_ke) ?>
+                                                        </span>
+                                                    <?php endif; ?>
                                                 </td>
                                                 <td class="py-2.5 px-3 text-center">
                                                     <?php
@@ -497,17 +650,56 @@
 
             <div class="mb-4">
                 <label class="block text-xs font-bold text-slate-700 mb-1">
-                    Terikat ke CPL Dititipkan <span class="text-rose-500">*</span>
+                    Terikat ke CPL Prodi <span class="text-rose-500">*</span>
                 </label>
-                <select name="cpl_mk_id" id="cpmkCplMkInput" required class="w-full text-xs px-3.5 py-2.5 border border-slate-300 rounded-xl focus:ring-2 focus:ring-blue-500 focus:outline-none bg-white">
-                    <option value="">-- Pilih Salah Satu CPL yang Terhubung --</option>
-                    <?php foreach ($cpls as $c): ?>
-                    <option value="<?= $c->cpl_mk_id ?>">
-                        <?= html_escape($c->kode_cpl) ?> - <?= html_escape($c->kategori) ?> (Bobot CPL: <?= number_format($c->bobot_cpl, 0) ?>%)
-                    </option>
-                    <?php endforeach; ?>
+                <?php
+                    $all_cpl_options = !empty($prodi_cpls) ? $prodi_cpls : $cpls;
+                    $mapped_cpl_options = [];
+                    $other_cpl_options = [];
+                    $unique_prodi_ids = [];
+                    foreach ($all_cpl_options as $opt) {
+                        if (!empty($opt->prodi_id)) {
+                            $unique_prodi_ids[(int)$opt->prodi_id] = true;
+                        }
+                        if (!empty($opt->is_mapped_to_mk) || ((float)($opt->bobot_cpl ?? 0) > 0)) {
+                            $mapped_cpl_options[] = $opt;
+                        } else {
+                            $other_cpl_options[] = $opt;
+                        }
+                    }
+                    $show_prodi_tag = (count($unique_prodi_ids) > 1);
+                ?>
+                <select name="cpl_id" id="cpmkCplInput" required class="w-full text-xs px-3.5 py-2.5 border border-slate-300 rounded-xl focus:ring-2 focus:ring-blue-500 focus:outline-none bg-white">
+                    <option value="">-- Pilih Salah Satu CPL Prodi --</option>
+                    <?php if (!empty($mapped_cpl_options)): ?>
+                    <optgroup label="CPL Dititipkan ke MK Ini (Matriks CPL–MK)">
+                        <?php foreach ($mapped_cpl_options as $c): ?>
+                        <?php
+                            $opt_irm = !empty($c->level_irm) ? strtoupper(trim($c->level_irm)) : '';
+                            $opt_irm_txt = ($opt_irm === 'I') ? ' [I - Introduced]' : (($opt_irm === 'R') ? ' [R - Reinforced]' : (($opt_irm === 'M') ? ' [M - Mastered]' : ''));
+                        ?>
+                        <option value="<?= (int)$c->cpl_id ?>">
+                            <?= html_escape($c->kode_cpl) ?><?= ($show_prodi_tag && !empty($c->nama_prodi)) ? ' [' . html_escape($c->nama_prodi) . ']' : '' ?> - <?= html_escape($c->kategori) ?><?= $opt_irm_txt ?> (Bobot CPL: <?= number_format($c->bobot_cpl, 0) ?>%)
+                        </option>
+                        <?php endforeach; ?>
+                    </optgroup>
+                    <?php endif; ?>
+                    <?php if (!empty($other_cpl_options)): ?>
+                    <optgroup label="<?= !empty($mapped_cpl_options) ? 'CPL Prodi Lainnya (Belum Dibobot di Matriks MK)' : 'Daftar CPL Prodi Tersedia' ?>">
+                        <?php foreach ($other_cpl_options as $c): ?>
+                        <?php
+                            $short_desc = mb_strlen($c->deskripsi ?? '') > 55
+                                ? (mb_substr($c->deskripsi, 0, 55) . '...')
+                                : ($c->deskripsi ?? '');
+                        ?>
+                        <option value="<?= (int)$c->cpl_id ?>">
+                            <?= html_escape($c->kode_cpl) ?><?= ($show_prodi_tag && !empty($c->nama_prodi)) ? ' [' . html_escape($c->nama_prodi) . ']' : '' ?> - <?= html_escape($c->kategori) ?><?= !empty($short_desc) ? ' — ' . html_escape($short_desc) : '' ?>
+                        </option>
+                        <?php endforeach; ?>
+                    </optgroup>
+                    <?php endif; ?>
                 </select>
-                <span class="text-[11px] text-slate-400 mt-1 block">Wajib memilih CPL yang terdaftar pada matriks kurikulum MK ini.</span>
+                <span class="text-[11px] text-slate-400 mt-1 block">Dapat memilih CPL dari matriks MK ini maupun CPL lain yang sudah dibuat oleh Prodi.</span>
             </div>
 
             <div class="mb-4">
@@ -533,9 +725,9 @@
 </div>
 
 <!-- Modal Tambah / Edit Sub-CPMK -->
-<div id="subCpmkModal" class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-sm hidden animate-fade-in p-4">
-    <div class="bg-white rounded-3xl max-w-lg w-full shadow-2xl border border-slate-100 overflow-hidden">
-        <div class="bg-gradient-to-r from-emerald-600 to-teal-700 px-6 py-4 text-white flex items-center justify-between">
+<div id="subCpmkModal" class="obe-modal-wrapper fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-sm hidden animate-fade-in p-4">
+    <div class="bg-white rounded-3xl max-w-xl w-full shadow-2xl border border-slate-100 overflow-hidden max-h-[92vh] flex flex-col">
+        <div class="bg-gradient-to-r from-emerald-600 to-teal-700 px-6 py-4 text-white flex items-center justify-between shrink-0">
             <div>
                 <h3 id="subModalTitle" class="text-base font-bold text-white m-0">Tambah Sub-CPMK</h3>
                 <span id="subModalCpmkLabel" class="text-xs text-emerald-100 block mt-0.5 font-mono"></span>
@@ -544,51 +736,68 @@
                 &times;
             </button>
         </div>
-        <form action="<?= base_url('dosen/rps/save_sub_cpmk') ?>" method="POST" class="p-6 m-0">
+        <form action="<?= base_url('dosen/rps/save_sub_cpmk') ?>" method="POST" onsubmit="return validateSubCpmkForm()" class="p-6 m-0 overflow-y-auto flex-1">
             <input type="hidden" name="mata_kuliah_id" value="<?= $mk->id ?>">
             <input type="hidden" name="cpmk_id" id="modalSubCpmkId" value="">
             <input type="hidden" name="id" id="subIdInput" value="">
 
             <div class="mb-4">
-                <label class="block text-xs font-bold text-slate-700 mb-1">Kode Sub-CPMK <span class="text-rose-500">*</span></label>
-                <input type="text" name="kode_sub" id="subKodeInput" required placeholder="Contoh: Sub-CPMK-1.1" class="w-full text-xs px-3.5 py-2.5 border border-slate-300 rounded-xl focus:ring-2 focus:ring-emerald-500 focus:outline-none uppercase font-mono">
+                <label class="block text-xs font-bold text-slate-700 mb-1.5">Kode Sub-CPMK <span class="text-rose-500">*</span></label>
+                <input type="text" name="kode_sub" id="subKodeInput" required placeholder="Contoh: Sub-CPMK-1, Sub-CPMK-2" oninput="this.value = this.value.replace(/\./g, '')" class="rps-input w-full text-xs px-3.5 py-2.5 uppercase font-mono">
+                <span class="text-[11px] text-slate-400 mt-1 block">Gunakan penomoran urut tanpa titik, misalnya <strong>Sub-CPMK-1</strong>, <strong>Sub-CPMK-2</strong>, dst.</span>
             </div>
 
             <div class="mb-4">
-                <label class="block text-xs font-bold text-slate-700 mb-1">Deskripsi Kemampuan Akhir Tiap Tahap <span class="text-rose-500">*</span></label>
-                <textarea name="deskripsi" id="subDeskripsiInput" rows="2" required placeholder="Tuliskan indikator kompetensi pada tahap/minggu ini..." class="w-full text-xs px-3.5 py-2.5 border border-slate-300 rounded-xl focus:ring-2 focus:ring-emerald-500 focus:outline-none leading-relaxed"></textarea>
+                <label class="block text-xs font-bold text-slate-700 mb-1.5">Deskripsi Kemampuan Akhir Tiap Tahap <span class="text-rose-500">*</span></label>
+                <textarea name="deskripsi" id="subDeskripsiInput" rows="2" required placeholder="Tuliskan indikator kompetensi pada tahap/pertemuan ini..." class="rps-textarea w-full text-xs px-3.5 py-2.5 leading-relaxed"></textarea>
             </div>
 
-            <div class="grid grid-cols-2 gap-3 mb-4">
-                <div>
-                    <label class="block text-xs font-bold text-slate-700 mb-1">Pertemuan Ke (1–16) <span class="text-rose-500">*</span></label>
-                    <select name="pertemuan_ke" id="subPertemuanInput" required class="w-full text-xs px-3 py-2 border border-slate-300 rounded-xl focus:ring-2 focus:ring-emerald-500 focus:outline-none bg-white">
-                        <option value="1">Pertemuan 1</option>
-                        <option value="2">Pertemuan 2</option>
-                        <option value="3">Pertemuan 3</option>
-                        <option value="4">Pertemuan 4</option>
-                        <option value="5">Pertemuan 5</option>
-                        <option value="6">Pertemuan 6</option>
-                        <option value="7">Pertemuan 7</option>
-                        <option value="8">Pertemuan 8 (UTS)</option>
-                        <option value="9">Pertemuan 9</option>
-                        <option value="10">Pertemuan 10</option>
-                        <option value="11">Pertemuan 11</option>
-                        <option value="12">Pertemuan 12</option>
-                        <option value="13">Pertemuan 13</option>
-                        <option value="14">Pertemuan 14</option>
-                        <option value="15">Pertemuan 15</option>
-                        <option value="16">Pertemuan 16 (UAS)</option>
-                        <option value="1-2">Pertemuan 1-2</option>
-                        <option value="3-4">Pertemuan 3-4</option>
-                        <option value="5-7">Pertemuan 5-7</option>
-                        <option value="9-11">Pertemuan 9-11</option>
-                        <option value="12-15">Pertemuan 12-15</option>
-                    </select>
+            <!-- Pemilih Multi-Pertemuan (1 s/d 16) -->
+            <div class="mb-4">
+                <div class="flex items-center justify-between gap-2 mb-1.5">
+                    <label class="block text-xs font-bold text-slate-700 m-0">
+                        Pilih Pertemuan (Bisa Pilih Lebih dari 1) <span class="text-rose-500">*</span>
+                    </label>
+                    <button type="button" onclick="clearSelectedPertemuan()" class="text-[11px] font-semibold text-slate-500 hover:text-rose-600 bg-transparent border-none cursor-pointer p-0">
+                        <i class="fa fa-times-circle"></i> Reset Pilihan
+                    </button>
                 </div>
+                <p class="text-[11px] text-slate-500 mt-0 mb-2">
+                    Klik beberapa nomor pertemuan sesuai cakupan Sub-CPMK ini (contoh: klik <strong>1 &amp; 2</strong> untuk Sub-CPMK 1, atau <strong>3, 4, 5</strong> untuk Sub-CPMK 2).
+                </p>
+
+                <div class="grid grid-cols-4 sm:grid-cols-8 gap-2" id="pertemuanPickerGrid">
+                    <?php for ($p = 1; $p <= 16; $p++): ?>
+                    <label class="pertemuan-tile m-0" id="tilePertemuan_<?= $p ?>" data-pertemuan="<?= $p ?>">
+                        <input type="checkbox" name="pertemuan_list[]" value="<?= $p ?>" id="chkPertemuan_<?= $p ?>" onchange="updatePertemuanSelectionUI()" class="hidden">
+                        <span class="font-mono font-bold text-xs leading-tight">P<?= $p ?></span>
+                        <?php if ($p === 8): ?>
+                        <span class="pertemuan-sub-tag text-[9px] font-bold text-purple-600 leading-none mt-0.5">UTS</span>
+                        <?php elseif ($p === 16): ?>
+                        <span class="pertemuan-sub-tag text-[9px] font-bold text-purple-600 leading-none mt-0.5">UAS</span>
+                        <?php else: ?>
+                        <span class="pertemuan-sub-tag text-[9px] text-slate-400 leading-none mt-0.5" id="usedTagPertemuan_<?= $p ?>">Ke-<?= $p ?></span>
+                        <?php endif; ?>
+                    </label>
+                    <?php endfor; ?>
+                </div>
+
+                <!-- Ringkasan Pertemuan Terpilih -->
+                <div class="mt-2.5 px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-between gap-2">
+                    <span class="text-[11px] text-slate-600">
+                        <strong>Terpilih:</strong> <span id="selectedPertemuanSummary" class="font-semibold text-emerald-700">Belum ada pertemuan dipilih</span>
+                    </span>
+                    <span id="selectedPertemuanCount" class="text-[10px] font-mono font-bold px-2 py-0.5 rounded-full bg-slate-200 text-slate-600 shrink-0">0 Pertemuan</span>
+                </div>
+                <span id="pertemuanErrorHint" class="hidden text-[11px] font-semibold text-rose-600 mt-1 block">
+                    <i class="fa fa-exclamation-circle"></i> Wajib memilih minimal 1 pertemuan!
+                </span>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-6">
                 <div>
-                    <label class="block text-xs font-bold text-slate-700 mb-1">Instrumen Evaluasi <span class="text-rose-500">*</span></label>
-                    <select name="instrumen_evaluasi" id="subInstrumenInput" required class="w-full text-xs px-3 py-2 border border-slate-300 rounded-xl focus:ring-2 focus:ring-emerald-500 focus:outline-none bg-white">
+                    <label class="block text-xs font-bold text-slate-700 mb-1.5">Instrumen Evaluasi <span class="text-rose-500">*</span></label>
+                    <select name="instrumen_evaluasi" id="subInstrumenInput" required class="rps-select w-full text-xs px-3 py-2.5 cursor-pointer">
                         <option value="Tugas">Tugas</option>
                         <option value="Kuis">Kuis</option>
                         <option value="UTS">UTS</option>
@@ -598,33 +807,154 @@
                         <option value="Partisipasi">Partisipasi</option>
                     </select>
                 </div>
-            </div>
-
-            <div class="mb-6">
-                <label class="block text-xs font-bold text-slate-700 mb-1">Bobot Nilai (%) <span class="text-rose-500">*</span></label>
-                <div class="flex items-center gap-2">
-                    <input type="number" step="0.5" min="0.5" max="100" name="bobot_nilai" id="subBobotInput" required placeholder="Contoh: 15" class="w-full text-xs font-bold px-3.5 py-2.5 border border-slate-300 rounded-xl focus:ring-2 focus:ring-emerald-500 focus:outline-none">
-                    <span class="text-sm font-bold text-slate-600">%</span>
+                <div>
+                    <label class="block text-xs font-bold text-slate-700 mb-1.5">Bobot Nilai (%) <span class="text-rose-500">*</span></label>
+                    <div class="flex items-center gap-2">
+                        <input type="number" step="0.5" min="0.5" max="100" name="bobot_nilai" id="subBobotInput" required placeholder="Contoh: 15" class="rps-input w-full text-xs font-bold px-3.5 py-2.5">
+                        <span class="text-sm font-bold text-slate-600">%</span>
+                    </div>
                 </div>
-                <span class="text-[11px] text-slate-400 mt-1 block">Total seluruh bobot Sub-CPMK di mata kuliah ini harus tepat berjumlah 100%.</span>
             </div>
+            <p class="text-[11px] text-slate-400 -mt-4 mb-5">Total seluruh bobot Sub-CPMK di mata kuliah ini harus tepat berjumlah 100%.</p>
 
             <div class="flex items-center justify-end gap-3 pt-4 border-t border-slate-100">
                 <button type="button" onclick="closeSubModal()" class="px-4 py-2 text-xs font-semibold text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-xl transition border-none cursor-pointer">
                     Batal
                 </button>
                 <button type="submit" class="px-5 py-2 text-xs font-bold text-white bg-emerald-600 hover:bg-emerald-700 rounded-xl shadow-md transition border-none cursor-pointer">
-                    Simpan Sub-CPMK
+                    <i class="fa fa-save mr-1"></i> Simpan Sub-CPMK
                 </button>
             </div>
         </form>
     </div>
 </div>
 
+<?php
+    // Peta pertemuan yang sudah dipakai oleh Sub-CPMK lain (untuk petunjuk visual dosen)
+    $existing_sub_meetings = [];
+    foreach (($sub_flat ?? []) as $sf) {
+        $existing_sub_meetings[] = [
+            'id'        => (int)$sf->id,
+            'kode_sub'  => (string)$sf->kode_sub,
+            'pertemuan' => !empty($sf->pertemuan_list) ? $sf->pertemuan_list : []
+        ];
+    }
+?>
 <script>
+    const EXISTING_SUB_MEETINGS = <?= json_encode($existing_sub_meetings) ?>;
+
+    function refreshUsedMeetingHints(editingSubId) {
+        const usedMap = {};
+        EXISTING_SUB_MEETINGS.forEach(item => {
+            if (editingSubId && String(item.id) === String(editingSubId)) return;
+            (item.pertemuan || []).forEach(p => {
+                if (!usedMap[p]) usedMap[p] = [];
+                usedMap[p].push(item.kode_sub);
+            });
+        });
+
+        for (let p = 1; p <= 16; p++) {
+            const tile = document.getElementById('tilePertemuan_' + p);
+            const tag = document.getElementById('usedTagPertemuan_' + p);
+            if (!tile) continue;
+            if (usedMap[p] && usedMap[p].length > 0) {
+                tile.classList.add('is-used-other');
+                tile.title = 'Pertemuan ' + p + ' sudah dipakai oleh: ' + usedMap[p].join(', ');
+                if (tag) tag.innerText = 'Terisi';
+            } else {
+                tile.classList.remove('is-used-other');
+                tile.title = 'Pertemuan ' + p + ' (Belum terisi)';
+                if (tag) tag.innerText = 'Ke-' + p;
+            }
+        }
+    }
+
+    function setSelectedPertemuan(nums) {
+        const numSet = new Set((nums || []).map(n => parseInt(n, 10)));
+        for (let p = 1; p <= 16; p++) {
+            const chk = document.getElementById('chkPertemuan_' + p);
+            if (chk) chk.checked = numSet.has(p);
+        }
+        updatePertemuanSelectionUI();
+    }
+
+    function clearSelectedPertemuan() {
+        setSelectedPertemuan([]);
+    }
+
+    function parsePertemuanStringJS(str) {
+        const nums = new Set();
+        const s = String(str || '');
+        const rangeRegex = /(\d+)\s*[-–]\s*(\d+)/g;
+        let m;
+        while ((m = rangeRegex.exec(s)) !== null) {
+            let a = Math.max(1, Math.min(16, parseInt(m[1], 10)));
+            let b = Math.max(1, Math.min(16, parseInt(m[2], 10)));
+            if (a > b) [a, b] = [b, a];
+            for (let k = a; k <= b; k++) nums.add(k);
+        }
+        const singleMatches = s.match(/\d+/g) || [];
+        singleMatches.forEach(tok => {
+            const n = parseInt(tok, 10);
+            if (n >= 1 && n <= 16) nums.add(n);
+        });
+        return Array.from(nums).sort((a, b) => a - b);
+    }
+
+    function updatePertemuanSelectionUI() {
+        const selected = [];
+        for (let p = 1; p <= 16; p++) {
+            const chk = document.getElementById('chkPertemuan_' + p);
+            const tile = document.getElementById('tilePertemuan_' + p);
+            if (chk && tile) {
+                if (chk.checked) {
+                    tile.classList.add('is-selected');
+                    selected.push(p);
+                } else {
+                    tile.classList.remove('is-selected');
+                }
+            }
+        }
+
+        const summaryEl = document.getElementById('selectedPertemuanSummary');
+        const countEl = document.getElementById('selectedPertemuanCount');
+        const errEl = document.getElementById('pertemuanErrorHint');
+
+        if (selected.length === 0) {
+            summaryEl.innerText = 'Belum ada pertemuan dipilih';
+            summaryEl.className = 'font-semibold text-slate-400';
+            countEl.innerText = '0 Pertemuan';
+            countEl.className = 'text-[10px] font-mono font-bold px-2 py-0.5 rounded-full bg-slate-200 text-slate-600 shrink-0';
+        } else {
+            const label = selected.length === 1
+                ? ('Pertemuan ' + selected[0] + (selected[0] === 8 ? ' (UTS)' : (selected[0] === 16 ? ' (UAS)' : '')))
+                : ('Pertemuan ' + selected.join(', '));
+            summaryEl.innerText = label;
+            summaryEl.className = 'font-bold text-emerald-700';
+            countEl.innerText = selected.length + ' Pertemuan';
+            countEl.className = 'text-[10px] font-mono font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 shrink-0';
+            if (errEl) errEl.classList.add('hidden');
+        }
+    }
+
+    function validateSubCpmkForm() {
+        let count = 0;
+        for (let p = 1; p <= 16; p++) {
+            const chk = document.getElementById('chkPertemuan_' + p);
+            if (chk && chk.checked) count++;
+        }
+        if (count === 0) {
+            const errEl = document.getElementById('pertemuanErrorHint');
+            if (errEl) errEl.classList.remove('hidden');
+            return false;
+        }
+        return true;
+    }
+
     function openAddCpmkModal() {
         document.getElementById('cpmkModalTitle').innerText = 'Tambah CPMK Baru';
         document.getElementById('cpmkIdInput').value = '';
+        document.getElementById('cpmkCplInput').value = '';
         document.getElementById('cpmkKodeInput').value = '';
         document.getElementById('cpmkDeskripsiInput').value = '';
         document.getElementById('cpmkModal').classList.remove('hidden');
@@ -633,7 +963,7 @@
     function editCpmk(cpmk) {
         document.getElementById('cpmkModalTitle').innerText = 'Edit CPMK (' + cpmk.kode_cpmk + ')';
         document.getElementById('cpmkIdInput').value = cpmk.id;
-        document.getElementById('cpmkCplMkInput').value = cpmk.cpl_mk_id;
+        document.getElementById('cpmkCplInput').value = cpmk.cpl_id || '';
         document.getElementById('cpmkKodeInput').value = cpmk.kode_cpmk;
         document.getElementById('cpmkDeskripsiInput').value = cpmk.deskripsi;
         document.getElementById('cpmkModal').classList.remove('hidden');
@@ -644,13 +974,18 @@
     }
 
     function openAddSubModal(cpmkId, kodeCpmk) {
+        const nextNum = (Array.isArray(EXISTING_SUB_MEETINGS) ? EXISTING_SUB_MEETINGS.length : 0) + 1;
         document.getElementById('subModalTitle').innerText = 'Tambah Sub-CPMK';
         document.getElementById('modalSubCpmkId').value = cpmkId;
         document.getElementById('subIdInput').value = '';
-        document.getElementById('subKodeInput').value = '';
+        document.getElementById('subKodeInput').value = 'Sub-CPMK-' + nextNum;
         document.getElementById('subDeskripsiInput').value = '';
+        document.getElementById('subInstrumenInput').value = 'Tugas';
         document.getElementById('subBobotInput').value = '';
         document.getElementById('subModalCpmkLabel').innerText = 'Induk: ' + kodeCpmk;
+        refreshUsedMeetingHints(null);
+        setSelectedPertemuan([]);
+        document.getElementById('pertemuanErrorHint').classList.add('hidden');
         document.getElementById('subCpmkModal').classList.remove('hidden');
     }
 
@@ -660,10 +995,15 @@
         document.getElementById('subIdInput').value = sub.id;
         document.getElementById('subKodeInput').value = sub.kode_sub;
         document.getElementById('subDeskripsiInput').value = sub.deskripsi;
-        document.getElementById('subPertemuanInput').value = sub.pertemuan_ke;
         document.getElementById('subInstrumenInput').value = sub.instrumen_evaluasi;
         document.getElementById('subBobotInput').value = sub.bobot_nilai;
         document.getElementById('subModalCpmkLabel').innerText = 'Induk: ' + (kodeCpmk || sub.kode_cpmk || 'CPMK');
+        refreshUsedMeetingHints(sub.id);
+        const nums = (Array.isArray(sub.pertemuan_list) && sub.pertemuan_list.length > 0)
+            ? sub.pertemuan_list
+            : parsePertemuanStringJS(sub.pertemuan_ke);
+        setSelectedPertemuan(nums);
+        document.getElementById('pertemuanErrorHint').classList.add('hidden');
         document.getElementById('subCpmkModal').classList.remove('hidden');
     }
 

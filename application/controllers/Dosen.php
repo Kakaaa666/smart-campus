@@ -19,21 +19,93 @@ class Dosen extends MY_Role_Controller
     public function index()
     {
         $lecturer_id = (int)$this->session->userdata('id');
-        $is_admin = in_array((int)$this->session->userdata('role'), [1, 2], true);
+        $user_role = (int)$this->session->userdata('role');
+        $is_admin = in_array($user_role, [1, 2], true);
+        $is_kaprodi = ((int)$this->session->userdata('is_kaprodi') === 1);
+
+        if (!$is_kaprodi && $user_role === 4 && $lecturer_id > 0) {
+            $uRow = $this->db->select('is_kaprodi, prodi, prodi_id, nama_lengkap')->where('id', $lecturer_id)->get('akun_biro')->row();
+            if ($uRow && ((int)$uRow->is_kaprodi === 1 || stripos((string)$uRow->nama_lengkap, 'kaprodi') !== false)) {
+                $is_kaprodi = true;
+                $this->session->set_userdata('is_kaprodi', 1);
+                if (!empty($uRow->prodi)) {
+                    $this->session->set_userdata('prodi', $uRow->prodi);
+                }
+                if (!empty($uRow->prodi_id)) {
+                    $this->session->set_userdata('prodi_id', (int)$uRow->prodi_id);
+                }
+            }
+        }
+
+        $user_prodi = $this->session->userdata('prodi') ?: 'Teknik Informatika';
+        $prodi_id = (int)$this->session->userdata('prodi_id');
+        if ($prodi_id <= 0) {
+            $prodi_row = $this->db->like('nama_prodi', $user_prodi)->get('prodi')->row();
+            $prodi_id = $prodi_row ? (int)$prodi_row->id : 1;
+        }
 
         // Jika Dosen (bukan admin), statistik KRS hanya untuk mahasiswa bimbingannya sendiri
         $target_id = $is_admin ? 0 : $lecturer_id;
         $stats = $this->M_akademik->get_krs_validation_stats($target_id);
 
+        // Statistik khusus Kaprodi untuk ringkasan OBE & Plotting Prodi
+        $kaprodi_stats = null;
+        if ($is_kaprodi) {
+            $profil_list = $this->M_obe->get_profil_lulusan($prodi_id);
+            $cpl_matrix = $this->M_obe->get_cpl_mk_matrix_data($prodi_id);
+            $cpls_list = $cpl_matrix['cpls'] ?? [];
+            $cpl_valid_100 = 0;
+            foreach ($cpls_list as $c) {
+                if (!empty($c->is_valid_100)) {
+                    $cpl_valid_100++;
+                }
+            }
+
+            $lecturers = $this->M_obe->get_prodi_lecturers($prodi_id, $user_prodi);
+            $assignments = $this->M_obe->get_prodi_course_assignments($prodi_id);
+            $rps_published = 0;
+            $kelas_with_cpl = 0;
+            foreach ($assignments as $asg) {
+                if (!empty($asg->is_rps_published)) {
+                    $rps_published++;
+                }
+                if ((int)($asg->total_cpl ?? 0) > 0) {
+                    $kelas_with_cpl++;
+                }
+            }
+
+            $total_mhs_prodi = (int)$this->db->like('prodi', $user_prodi)
+                                             ->where('deleted_at IS NULL', null, false)
+                                             ->count_all_results('akun_mahasiswa');
+
+            $kaprodi_stats = [
+                'total_profil'       => count($profil_list),
+                'total_cpl'          => count($cpls_list),
+                'cpl_valid_100'      => $cpl_valid_100,
+                'total_dosen'        => count($lecturers),
+                'total_kelas'        => count($assignments),
+                'kelas_with_cpl'     => $kelas_with_cpl,
+                'rps_published'      => $rps_published,
+                'rps_draft'          => max(0, count($assignments) - $rps_published),
+                'total_mhs_prodi'    => $total_mhs_prodi,
+            ];
+        }
+
         $data = [
-            'title' => 'Dashboard Dosen - Smart Campus',
-            'page_title' => 'Dashboard Dosen',
-            'page_desc' => 'Pusat pengelolaan rencana studi mahasiswa bimbingan (KRS), perkuliahan, dan penilaian akademik.',
-            'card_subtitle' => 'Dosen Wali',
-            'stats' => $stats,
+            'title'             => ($is_kaprodi ? 'Dashboard Kaprodi' : 'Dashboard Dosen') . ' - Smart Campus',
+            'page_title'        => $is_kaprodi ? 'Dashboard Ketua Program Studi' : 'Dashboard Dosen',
+            'page_desc'         => $is_kaprodi
+                                    ? 'Pusat kendali kurikulum OBE, pemetaan CPL–MK (IRM), plotting dosen pengampu, dan evaluasi capaian Program Studi ' . $user_prodi . '.'
+                                    : 'Pusat pengelolaan rencana studi mahasiswa bimbingan (KRS), perkuliahan, dan penilaian akademik.',
+            'card_subtitle'     => $is_kaprodi ? ('Ketua Program Studi ' . $user_prodi) : 'Dosen Wali',
+            'stats'             => $stats,
+            'kaprodi_stats'     => $kaprodi_stats,
             'pending_krs_count' => $stats['pending'],
-            'academic_period' => $this->M_akademik->get_active_period(),
-            'is_admin' => $is_admin,
+            'academic_period'   => $this->M_akademik->get_active_period(),
+            'is_admin'          => $is_admin,
+            'is_kaprodi'        => $is_kaprodi,
+            'user_prodi'        => $user_prodi,
+            'prodi_id'          => $prodi_id,
         ];
         $this->load->view('templates/header', $data);
         $this->load->view('templates/topbar', $data);
@@ -108,7 +180,25 @@ class Dosen extends MY_Role_Controller
     public function rps_detail($mata_kuliah_id)
     {
         $mata_kuliah_id = (int)$mata_kuliah_id;
-        $rps_data = $this->M_obe->get_rps_mk($mata_kuliah_id);
+        $user_prodi = $this->session->userdata('prodi') ?: null;
+        $user_prodi_id = (int)$this->session->userdata('prodi_id') ?: null;
+        if (empty($user_prodi) && empty($user_prodi_id)) {
+            $uid = (int)$this->session->userdata('id');
+            if ($uid > 0) {
+                $uRow = $this->db->select('prodi, prodi_id')->where('id', $uid)->get('akun_biro')->row();
+                if ($uRow) {
+                    if (!empty($uRow->prodi)) {
+                        $user_prodi = $uRow->prodi;
+                        $this->session->set_userdata('prodi', $user_prodi);
+                    }
+                    if (!empty($uRow->prodi_id)) {
+                        $user_prodi_id = (int)$uRow->prodi_id;
+                        $this->session->set_userdata('prodi_id', $user_prodi_id);
+                    }
+                }
+            }
+        }
+        $rps_data = $this->M_obe->get_rps_mk($mata_kuliah_id, $user_prodi, $user_prodi_id);
 
         if (!$rps_data || !$rps_data['mata_kuliah']) {
             show_error('Mata kuliah tidak ditemukan.', 404);
@@ -124,6 +214,7 @@ class Dosen extends MY_Role_Controller
             'card_subtitle'     => $mk->kode . ' - ' . $mk->nama,
             'mk'                => $mk,
             'cpls'              => $rps_data['cpls'],
+            'prodi_cpls'        => $rps_data['prodi_cpls'],
             'cpmks'             => $rps_data['cpmks'],
             'sub_cpmks'         => $rps_data['sub_cpmks'],
             'sub_flat'          => $rps_data['sub_flat'],
@@ -148,12 +239,17 @@ class Dosen extends MY_Role_Controller
     {
         $mk_id      = (int)($this->input->post('mata_kuliah_id') ?: $this->input->post('mk_id'));
         $cpmk_id    = $this->input->post('id');
+        $cpl_id     = (int)$this->input->post('cpl_id');
         $cpl_mk_id  = (int)$this->input->post('cpl_mk_id');
         $kode_cpmk  = trim((string)$this->input->post('kode_cpmk', TRUE));
         $deskripsi  = trim((string)$this->input->post('deskripsi', TRUE));
 
+        if ($cpl_id > 0 && $mk_id > 0) {
+            $cpl_mk_id = $this->M_obe->ensure_cpl_mk_link($cpl_id, $mk_id);
+        }
+
         if ($mk_id <= 0 || empty($kode_cpmk) || empty($deskripsi) || $cpl_mk_id <= 0) {
-            $this->session->set_flashdata('error', 'Semua field CPMK wajib diisi dan harus terhubung ke salah satu CPL yang dititipkan.');
+            $this->session->set_flashdata('error', 'Semua field CPMK wajib diisi dan harus terhubung ke salah satu CPL Prodi.');
             redirect('dosen/rps/detail/' . $mk_id);
             return;
         }
@@ -183,7 +279,7 @@ class Dosen extends MY_Role_Controller
     }
 
     /**
-     * Simpan / Edit Sub-CPMK di modul RPS
+     * Simpan / Edit Sub-CPMK di modul RPS (mendukung multi-pertemuan 1-16)
      */
     public function rps_save_sub_cpmk()
     {
@@ -192,12 +288,17 @@ class Dosen extends MY_Role_Controller
         $sub_id             = $this->input->post('id');
         $kode_sub           = trim((string)($this->input->post('kode_sub', TRUE) ?: $this->input->post('kode_sub_cpmk', TRUE)));
         $deskripsi          = trim((string)$this->input->post('deskripsi', TRUE));
-        $pertemuan_ke       = trim((string)($this->input->post('pertemuan_ke', TRUE) ?: $this->input->post('minggu_pertemuan', TRUE)));
+        $pertemuan_post     = $this->input->post('pertemuan_list');
+        $pertemuan_raw      = !empty($pertemuan_post)
+                                ? $pertemuan_post
+                                : ($this->input->post('pertemuan_ke', TRUE) ?: $this->input->post('minggu_pertemuan', TRUE));
+        $pertemuan_nums     = M_obe::parse_pertemuan_list($pertemuan_raw);
+        $pertemuan_ke       = M_obe::format_pertemuan_label($pertemuan_nums);
         $instrumen_evaluasi = trim((string)($this->input->post('instrumen_evaluasi', TRUE) ?: $this->input->post('bentuk_evaluasi', TRUE)));
         $bobot_nilai        = (float)$this->input->post('bobot_nilai');
 
-        if ($cpmk_id <= 0 || empty($kode_sub) || empty($deskripsi) || empty($pertemuan_ke) || $bobot_nilai <= 0) {
-            $this->session->set_flashdata('error', 'Semua field Sub-CPMK wajib diisi dengan bobot nilai lebih dari 0%.');
+        if ($cpmk_id <= 0 || empty($kode_sub) || empty($deskripsi) || empty($pertemuan_nums) || $bobot_nilai <= 0) {
+            $this->session->set_flashdata('error', 'Semua field Sub-CPMK wajib diisi, pilih minimal 1 pertemuan (1–16), dan bobot nilai harus lebih dari 0%.');
             redirect('dosen/rps/detail/' . $mk_id);
             return;
         }
@@ -215,7 +316,7 @@ class Dosen extends MY_Role_Controller
         ];
 
         $this->M_obe->save_sub_cpmk_obe($data, $sub_id ?: null);
-        $this->session->set_flashdata('success', 'Sub-CPMK (' . $kode_sub . ') berhasil disimpan.');
+        $this->session->set_flashdata('success', 'Sub-CPMK (' . $kode_sub . ' • ' . $pertemuan_ke . ') berhasil disimpan.');
         redirect('dosen/rps/detail/' . $mk_id);
     }
 
@@ -263,6 +364,10 @@ class Dosen extends MY_Role_Controller
             return $this->matriks($param1);
         } elseif ($action === 'save_matriks') {
             return $this->save_matriks();
+        } elseif ($action === 'evaluasi') {
+            return $this->evaluasi($param1);
+        } elseif ($action === 'save_evaluasi') {
+            return $this->save_evaluasi();
         }
 
         $user_id = (int)$this->session->userdata('id');
@@ -461,25 +566,27 @@ class Dosen extends MY_Role_Controller
 
     public function matriks($penawaran_id)
     {
-        $matrix_data = $this->M_obe->get_grading_matrix_data((int)$penawaran_id);
+        $rekap = $this->M_obe->get_rekap_khs_kelas((int)$penawaran_id);
 
-        if (!$matrix_data) {
+        if (!$rekap || !$rekap['course']) {
             show_error('Kelas perkuliahan tidak ditemukan.', 404);
             return;
         }
 
-        $course = $matrix_data['course'];
+        $course = $rekap['course'];
 
         $data = [
-            'title'         => 'Matriks Nilai Mahasiswa - ' . $course->nama_mk,
-            'page_title'    => 'Matriks Penilaian Mahasiswa',
-            'page_desc'     => 'Form grid nilai mahasiswa per komponen asesmen dengan kalkulasi otomatis nilai akhir dan sinkronisasi KHS.',
-            'card_subtitle' => $course->kode_mk . ' - ' . $course->nama_mk . ' (Kelas ' . $course->kelas . ' / ' . $course->tahun_akademik . ')',
-            'course'        => $course,
-            'komponens'     => $matrix_data['komponens'],
-            'total_bobot'   => $matrix_data['total_bobot'],
-            'is_obe'        => $matrix_data['is_obe_configured'],
-            'students'      => $matrix_data['students'],
+            'title'                => 'Rekap Nilai KHS - ' . $course->nama_mk,
+            'page_title'           => 'Rekap Nilai KHS Mahasiswa',
+            'page_desc'            => 'Ringkasan nilai KHS mahasiswa (read-only) yang otomatis tersinkronisasi dari hasil penilaian Sub-CPMK.',
+            'card_subtitle'        => $course->kode_mk . ' - ' . $course->nama_mk . ' (Kelas ' . $course->kelas . ' / ' . $course->tahun_akademik . ')',
+            'course'               => $course,
+            'mata_kuliah'          => $rekap['mata_kuliah'],
+            'sub_cpmks'            => $rekap['sub_cpmks'],
+            'total_bobot_sub_cpmk' => $rekap['total_bobot_sub_cpmk'],
+            'is_rps_published'     => $rekap['is_rps_published'],
+            'students'             => $rekap['students'],
+            'summary'              => $rekap['summary'],
         ];
 
         $this->load->view('templates/header', $data);
@@ -511,18 +618,132 @@ class Dosen extends MY_Role_Controller
         redirect('dosen/nilai/matriks/' . $penawaran_id);
     }
 
+    /**
+     * FASE 4 & 5: Input Nilai Evaluasi Mentah (0-100) per Sub-CPMK & Kalkulasi Otomatis ke KHS
+     */
     public function evaluasi($penawaran_id)
     {
-        redirect('dosen/nilai/evaluasi/' . (int)$penawaran_id);
+        $penawaran_id = (int)$penawaran_id;
+        $grid = $this->M_obe->get_evaluasi_grid_data($penawaran_id);
+
+        if (!$grid || !$grid['penawaran']) {
+            show_error('Kelas perkuliahan tidak ditemukan.', 404);
+            return;
+        }
+
+        $penawaran = $grid['penawaran'];
+        $mk = $grid['mata_kuliah'];
+
+        // Validasi Dosen Pengampu (Hanya pengampu kelas, Kaprodi, atau Superadmin)
+        $user_id = (int)$this->session->userdata('id');
+        $user_role = (int)$this->session->userdata('role');
+        $is_superadmin = ($user_role === 1);
+        $is_kaprodi = ((int)$this->session->userdata('is_kaprodi') === 1);
+
+        if (!$is_kaprodi && $user_role === 4 && $user_id > 0) {
+            $uRow = $this->db->select('is_kaprodi, nama_lengkap')->where('id', $user_id)->get('akun_biro')->row();
+            if ($uRow && ((int)$uRow->is_kaprodi === 1 || stripos((string)$uRow->nama_lengkap, 'kaprodi') !== false)) {
+                $is_kaprodi = true;
+                $this->session->set_userdata('is_kaprodi', 1);
+            }
+        }
+
+        if (!$is_superadmin && !$is_kaprodi && (int)$penawaran->dosen_id !== $user_id) {
+            $this->session->set_flashdata('error', 'Anda tidak memiliki hak akses sebagai dosen pengampu untuk kelas ini.');
+            redirect('dosen/nilai');
+            return;
+        }
+
+        // Validasi Wajib: RPS MK harus Published (total bobot Sub-CPMK = 100%)
+        if (!$grid['is_rps_published']) {
+            $msg = 'Menu input nilai hanya dapat dibuka jika RPS Mata Kuliah "' . $penawaran->nama_mk . '" sudah berstatus Published (total bobot Sub-CPMK = 100%). ';
+            if ($grid['total_bobot_sub_cpmk'] < 100.0) {
+                $msg .= 'Saat ini total bobot Sub-CPMK baru ' . number_format($grid['total_bobot_sub_cpmk'], 1) . '%. ';
+            } else {
+                $msg .= 'RPS saat ini masih berstatus DRAFT. ';
+            }
+            $msg .= 'Silakan buka menu Desain RPS untuk melengkapi dan mempublikasikan RPS terlebih dahulu.';
+            $this->session->set_flashdata('error', $msg);
+            redirect('dosen/nilai');
+            return;
+        }
+
+        $data = [
+            'title'          => 'Input Nilai Evaluasi Sub-CPMK - ' . $penawaran->nama_mk,
+            'page_title'     => 'Input Nilai Evaluasi Sub-CPMK (OBE)',
+            'page_desc'      => 'Input skor mentah (0-100) per Sub-CPMK. Nilai akhir dihitung otomatis (bottom-up) dan tersinkronisasi ke KHS.',
+            'card_subtitle'  => $penawaran->kode_mk . ' - ' . $penawaran->nama_mk . ' (Kelas ' . $penawaran->kelas . ')',
+            'penawaran'      => $penawaran,
+            'mata_kuliah'    => $mk,
+            'sub_cpmks'      => $grid['sub_cpmks'],
+            'total_bobot'    => $grid['total_bobot_sub_cpmk'],
+            'students'       => $grid['students'],
+            'scores'         => $grid['scores'],
+            'pending_count'  => $grid['pending_count'],
+        ];
+
+        $this->load->view('templates/header', $data);
+        $this->load->view('templates/topbar', $data);
+        $this->load->view('templates/sidebar', $data);
+        $this->load->view('dosen/nilai/input_evaluasi', $data);
+        $this->load->view('templates/footer', $data);
     }
 
+    /**
+     * Simpan Massal Nilai Evaluasi Sub-CPMK & Kalkulasi Bottom-Up ke KHS
+     */
     public function save_evaluasi()
     {
         $penawaran_id = (int)$this->input->post('penawaran_id');
         $scores = $this->input->post('scores');
         $krs_map = $this->input->post('krs_map');
 
-        $res = $this->M_obe->batch_save_nilai_evaluasi($penawaran_id, (array)$scores, (array)$krs_map);
+        $penawaran = $this->db->where('id', $penawaran_id)->get('penawaran_matakuliah')->row();
+        if (!$penawaran) {
+            $this->session->set_flashdata('error', 'Kelas perkuliahan tidak ditemukan.');
+            redirect('dosen/nilai');
+            return;
+        }
+
+        $user_id = (int)$this->session->userdata('id');
+        $user_role = (int)$this->session->userdata('role');
+        $is_superadmin = ($user_role === 1);
+        $is_kaprodi = ((int)$this->session->userdata('is_kaprodi') === 1);
+
+        if (!$is_superadmin && !$is_kaprodi && (int)$penawaran->dosen_id !== $user_id) {
+            $this->session->set_flashdata('error', 'Anda tidak memiliki hak akses sebagai dosen pengampu untuk menyimpan nilai pada kelas ini.');
+            redirect('dosen/nilai');
+            return;
+        }
+
+        $rps_check = $this->M_obe->check_course_rps_published($penawaran->kode_mk);
+        if (!$rps_check['is_published']) {
+            $this->session->set_flashdata('error', 'Penyimpanan nilai ditolak karena RPS mata kuliah "' . $penawaran->nama_mk . '" belum berstatus Published (100%).');
+            redirect('dosen/nilai');
+            return;
+        }
+
+        if (empty($scores) || !is_array($scores)) {
+            $this->session->set_flashdata('error', 'Tidak ada data nilai evaluasi yang dikirim.');
+            redirect('dosen/nilai/evaluasi/' . $penawaran_id);
+            return;
+        }
+
+        foreach ($scores as $krs_detail_id => $sub_scores) {
+            if (is_array($sub_scores)) {
+                foreach ($sub_scores as $sub_id => $val) {
+                    if ($val !== '' && $val !== null) {
+                        if (!is_numeric($val) || (float)$val < 0.0 || (float)$val > 100.0) {
+                            $this->session->set_flashdata('error', 'Validasi gagal: Seluruh nilai evaluasi harus berada di rentang 0 sampai 100. Ditemukan nilai: "' . html_escape($val) . '".');
+                            redirect('dosen/nilai/evaluasi/' . $penawaran_id);
+                            return;
+                        }
+                    }
+                }
+            }
+        }
+
+        $res = $this->M_obe->batch_save_nilai_evaluasi($penawaran_id, $scores, (array)$krs_map);
         if ($res['status']) {
             $this->session->set_flashdata('success', $res['message']);
         } else {

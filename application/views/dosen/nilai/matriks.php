@@ -10,21 +10,37 @@
     }
 </script>
 
-<div class="pcoded-content">
+<style>
+    .obe-content-wrapper {
+        font-family: 'Open Sans', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+    .khs-search-input {
+        border: 1px solid #cbd5e1 !important;
+        border-radius: 10px !important;
+        height: 36px;
+        background-color: #ffffff !important;
+        color: #1e293b !important;
+    }
+    @media print {
+        .no-print { display: none !important; }
+    }
+</style>
+
+<div class="pcoded-content obe-content-wrapper">
     <div class="pcoded-inner-content">
         <div class="main-body">
             <div class="page-wrapper">
 
                 <!-- Alert Messages -->
                 <?php if ($this->session->flashdata('success')): ?>
-                <div class="mb-4 bg-emerald-50 border border-emerald-200 text-emerald-800 px-4 py-3 rounded-2xl flex items-center justify-between shadow-sm">
+                <div class="mb-4 bg-emerald-50 border border-emerald-200 text-emerald-800 px-4 py-3 rounded-2xl flex items-center justify-between shadow-sm no-print">
                     <div class="flex items-center gap-3">
                         <div class="w-8 h-8 rounded-full bg-emerald-100 flex items-center justify-center text-emerald-600 font-bold">
                             <i class="fa fa-check"></i>
                         </div>
                         <div>
-                            <p class="font-bold text-sm">Berhasil!</p>
-                            <p class="text-xs"><?= $this->session->flashdata('success') ?></p>
+                            <p class="font-bold text-sm m-0">Berhasil!</p>
+                            <p class="text-xs m-0"><?= $this->session->flashdata('success') ?></p>
                         </div>
                     </div>
                     <button type="button" class="text-emerald-500 hover:text-emerald-700 bg-transparent border-none cursor-pointer" onclick="this.parentElement.remove()">
@@ -34,14 +50,14 @@
                 <?php endif; ?>
 
                 <?php if ($this->session->flashdata('error')): ?>
-                <div class="mb-4 bg-rose-50 border border-rose-200 text-rose-800 px-4 py-3 rounded-2xl flex items-center justify-between shadow-sm">
+                <div class="mb-4 bg-rose-50 border border-rose-200 text-rose-800 px-4 py-3 rounded-2xl flex items-center justify-between shadow-sm no-print">
                     <div class="flex items-center gap-3">
                         <div class="w-8 h-8 rounded-full bg-rose-100 flex items-center justify-center text-rose-600 font-bold">
                             <i class="fa fa-exclamation-triangle"></i>
                         </div>
                         <div>
-                            <p class="font-bold text-sm">Perhatian</p>
-                            <p class="text-xs"><?= $this->session->flashdata('error') ?></p>
+                            <p class="font-bold text-sm m-0">Perhatian</p>
+                            <p class="text-xs m-0"><?= $this->session->flashdata('error') ?></p>
                         </div>
                     </div>
                     <button type="button" class="text-rose-500 hover:text-rose-700 bg-transparent border-none cursor-pointer" onclick="this.parentElement.remove()">
@@ -50,188 +66,209 @@
                 </div>
                 <?php endif; ?>
 
-                <!-- Back button & actions -->
-                <div class="flex items-center justify-between mb-4 flex-wrap gap-2">
-                    <a href="<?= base_url('dosen/nilai') ?>" class="inline-flex items-center gap-2 text-xs font-bold text-slate-600 hover:text-blue-600 bg-white border border-slate-200 px-3.5 py-2 rounded-xl transition shadow-sm">
+                <!-- Top Navigation Bar -->
+                <div class="flex items-center justify-between mb-4 flex-wrap gap-2 no-print">
+                    <a href="<?= base_url('dosen/nilai') ?>" class="inline-flex items-center gap-2 text-xs font-bold text-slate-600 hover:text-blue-600 bg-white border border-slate-200 px-3.5 py-2 rounded-xl transition shadow-sm no-underline">
                         <i class="fa fa-arrow-left"></i> Kembali ke Daftar Kelas
                     </a>
-                    <div class="flex items-center gap-2">
-                        <a href="<?= base_url('dosen/nilai/setup_cpmk/' . $course->id) ?>" class="inline-flex items-center gap-1.5 text-xs font-bold text-slate-700 hover:text-blue-600 bg-white border border-slate-200 px-3.5 py-2 rounded-xl transition shadow-sm">
-                            <i class="fa fa-sliders"></i> Ubah Setup CPMK &amp; Bobot
+                    <div class="flex items-center gap-2 flex-wrap">
+                        <?php if (!empty($mata_kuliah)): ?>
+                        <a href="<?= base_url('dosen/rps/detail/' . (int)$mata_kuliah->id) ?>" class="inline-flex items-center gap-1.5 text-xs font-bold text-slate-700 hover:text-blue-600 bg-white border border-slate-200 px-3.5 py-2 rounded-xl transition shadow-sm no-underline">
+                            <i class="fa fa-book"></i> Desain RPS
                         </a>
+                        <?php endif; ?>
+                        <?php if (!empty($is_rps_published)): ?>
+                        <a href="<?= base_url('dosen/nilai/evaluasi/' . (int)$course->id) ?>" class="inline-flex items-center gap-1.5 text-xs font-bold text-white bg-emerald-600 hover:bg-emerald-700 px-4 py-2 rounded-xl transition shadow-sm no-underline">
+                            <i class="fa fa-pencil-square-o"></i> Input / Edit Nilai (Sub-CPMK)
+                        </a>
+                        <?php else: ?>
+                        <button type="button" disabled class="inline-flex items-center gap-1.5 text-xs font-bold text-slate-400 bg-slate-100 border border-slate-200 px-4 py-2 rounded-xl cursor-not-allowed" title="Publikasikan RPS (100%) di menu Desain RPS untuk menginput nilai Sub-CPMK">
+                            <i class="fa fa-lock"></i> Input Nilai (RPS Belum Published)
+                        </button>
+                        <?php endif; ?>
+                        <button type="button" onclick="window.print()" class="inline-flex items-center gap-1.5 text-xs font-bold text-blue-700 bg-blue-50 hover:bg-blue-100 border border-blue-200 px-3.5 py-2 rounded-xl transition cursor-pointer">
+                            <i class="fa fa-print"></i> Cetak Rekap
+                        </button>
                     </div>
                 </div>
 
                 <!-- Course Detail Header Banner -->
-                <div class="bg-gradient-to-r from-blue-900 via-indigo-900 to-slate-900 rounded-2xl sm:rounded-3xl p-4 sm:p-6 text-white mb-5 sm:mb-6 shadow-xl relative overflow-hidden">
-                    <div class="flex flex-col xl:flex-row xl:items-center justify-between gap-4 sm:gap-5 relative z-10">
+                <div class="bg-gradient-to-r from-blue-900 via-indigo-900 to-slate-900 rounded-2xl sm:rounded-3xl p-5 sm:p-6 text-white mb-5 shadow-xl relative overflow-hidden">
+                    <div class="flex flex-col xl:flex-row xl:items-center justify-between gap-4 relative z-10">
                         <div class="flex-1 min-w-0">
-                            <div class="flex flex-wrap items-center gap-1.5 sm:gap-2 mb-2 sm:mb-2.5">
-                                <span class="bg-blue-500/30 text-blue-200 text-[11px] sm:text-xs font-semibold px-2.5 sm:px-3 py-1 rounded-full border border-blue-400/20 whitespace-nowrap shrink-0">
-                                    Matriks Penilaian Massal
+                            <div class="flex flex-wrap items-center gap-2 mb-2">
+                                <span class="bg-blue-500/30 text-blue-200 text-xs font-semibold px-3 py-1 rounded-full border border-blue-400/20 whitespace-nowrap">
+                                    <i class="fa fa-table mr-1"></i> Rekap Nilai KHS (Read-Only)
                                 </span>
-                                <?php if ($is_obe): ?>
-                                <span class="bg-emerald-500/30 text-emerald-200 text-[11px] sm:text-xs font-semibold px-2.5 sm:px-3 py-1 rounded-full border border-emerald-400/20 whitespace-nowrap shrink-0">
-                                    OBE Aktif (Total Bobot 100%)
+                                <?php if (!empty($is_rps_published)): ?>
+                                <span class="bg-emerald-500/30 text-emerald-200 text-xs font-semibold px-3 py-1 rounded-full border border-emerald-400/20 whitespace-nowrap">
+                                    <i class="fa fa-check-circle mr-1"></i> RPS Published (<?= count($sub_cpmks ?? []) ?> Sub-CPMK)
                                 </span>
                                 <?php else: ?>
-                                <span class="bg-amber-500/30 text-amber-200 text-[11px] sm:text-xs font-semibold px-2.5 sm:px-3 py-1 rounded-full border border-amber-400/20 whitespace-nowrap shrink-0">
-                                    Mode Nilai Historis / Standar
+                                <span class="bg-amber-500/30 text-amber-200 text-xs font-semibold px-3 py-1 rounded-full border border-amber-400/20 whitespace-nowrap">
+                                    <i class="fa fa-clock-o mr-1"></i> RPS Belum Dipublish
                                 </span>
                                 <?php endif; ?>
                             </div>
                             <h2 class="text-xl sm:text-2xl font-bold tracking-tight text-white m-0">
                                 <?= html_escape($course->nama_mk) ?>
                             </h2>
-                            <p class="text-blue-100 text-xs mt-1.5 flex items-center gap-3 sm:gap-4 flex-wrap">
+                            <p class="text-blue-100 text-xs mt-1.5 mb-0 flex items-center gap-3 sm:gap-4 flex-wrap">
                                 <span><i class="fa fa-barcode"></i> Kode: <strong class="text-white"><?= html_escape($course->kode_mk) ?></strong></span>
-                                <span><i class="fa fa-graduation-cap"></i> SKS: <strong class="text-white"><?= $course->sks ?> SKS</strong></span>
+                                <span><i class="fa fa-graduation-cap"></i> SKS: <strong class="text-white"><?= (int)$course->sks ?> SKS</strong></span>
                                 <span><i class="fa fa-users"></i> Kelas: <strong class="text-white"><?= html_escape($course->kelas) ?></strong></span>
                                 <span><i class="fa fa-calendar"></i> Tahun: <strong class="text-white"><?= html_escape($course->tahun_akademik) ?> (<?= html_escape($course->semester_akademik) ?>)</strong></span>
                                 <span><i class="fa fa-user"></i> Dosen: <strong class="text-white"><?= html_escape($course->nama_dosen) ?></strong></span>
                             </p>
                         </div>
 
-                        <div class="bg-white/10 backdrop-blur-md rounded-2xl p-3 sm:p-4 border border-white/20 w-full sm:w-auto min-w-[200px] shrink-0 self-stretch sm:self-start xl:self-auto">
-                            <span class="text-[11px] text-white/80 block uppercase font-bold tracking-wider mb-1">Peserta Kelas</span>
+                        <div class="bg-white/10 backdrop-blur-md rounded-2xl p-3.5 border border-white/20 min-w-[210px] shrink-0">
+                            <span class="text-[11px] text-white/80 block uppercase font-bold tracking-wider mb-1">Status Penilaian Kelas</span>
                             <div class="text-2xl font-black text-white">
-                                <?= count($students) ?> <span class="text-xs font-normal text-blue-200">Mahasiswa (KRS)</span>
+                                <?= (int)($summary['total_dinilai'] ?? 0) ?> <span class="text-xs font-normal text-blue-200">/ <?= (int)($summary['total_mahasiswa'] ?? 0) ?> Dinilai</span>
                             </div>
-                            <span class="text-[11px] text-white/70 block mt-1">
-                                <?= count($komponens) ?> Komponen Asesmen Aktif
+                            <span class="text-[11px] text-emerald-200 block mt-1">
+                                Rata-rata Kelas: <strong><?= number_format((float)($summary['rata_rata'] ?? 0), 2) ?></strong>
                             </span>
                         </div>
                     </div>
                 </div>
 
-                <!-- Informasi Adaptif untuk Mata Kuliah Tanpa Asesmen Lengkap -->
-                <?php if (!$is_obe): ?>
-                <div class="mb-6 bg-amber-50 border border-amber-200 text-amber-800 rounded-2xl p-4 flex items-start gap-3">
-                    <div class="w-8 h-8 rounded-full bg-amber-100 flex items-center justify-center text-amber-600 font-bold shrink-0 mt-0.5">
-                        <i class="fa fa-info"></i>
+                <!-- KPI Summary Cards -->
+                <div class="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-5">
+                    <div class="bg-white rounded-2xl p-4 border border-slate-200/80 shadow-sm flex items-center justify-between">
+                        <div>
+                            <span class="text-xs text-slate-500 font-medium block">Peserta Kelas</span>
+                            <span class="text-2xl font-bold text-slate-800"><?= (int)($summary['total_mahasiswa'] ?? 0) ?></span>
+                        </div>
+                        <div class="w-10 h-10 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center font-bold">
+                            <i class="fa fa-users"></i>
+                        </div>
                     </div>
-                    <div>
-                        <h4 class="text-sm font-bold m-0 text-amber-900">Perhatian: Mode Nilai Historis</h4>
-                        <p class="text-xs text-amber-700 mt-1 leading-relaxed">
-                            Mata kuliah ini belum memiliki konfigurasi komponen asesmen berbobot tepat 100% (data semester lampau atau belum diatur).
-                            Tabel di bawah tetap menampilkan riwayat nilai mahasiswa yang tercatat pada <strong>khs_nilai</strong>.
-                            Untuk mengaktifkan penilaian matriks berbasis CPMK, silakan klik tombol <strong>"Ubah Setup CPMK & Bobot"</strong> di atas.
-                        </p>
+                    <div class="bg-white rounded-2xl p-4 border border-slate-200/80 shadow-sm flex items-center justify-between">
+                        <div>
+                            <span class="text-xs text-slate-500 font-medium block">Sudah Masuk KHS</span>
+                            <span class="text-2xl font-bold text-indigo-600"><?= (int)($summary['total_dinilai'] ?? 0) ?></span>
+                        </div>
+                        <div class="w-10 h-10 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center font-bold">
+                            <i class="fa fa-file-text-o"></i>
+                        </div>
+                    </div>
+                    <div class="bg-white rounded-2xl p-4 border border-slate-200/80 shadow-sm flex items-center justify-between">
+                        <div>
+                            <span class="text-xs text-slate-500 font-medium block">Lulus (Indeks &ge; 2.0)</span>
+                            <span class="text-2xl font-bold text-emerald-600"><?= (int)($summary['total_lulus'] ?? 0) ?></span>
+                        </div>
+                        <div class="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center font-bold">
+                            <i class="fa fa-check-circle"></i>
+                        </div>
+                    </div>
+                    <div class="bg-white rounded-2xl p-4 border border-slate-200/80 shadow-sm flex items-center justify-between">
+                        <div>
+                            <span class="text-xs text-slate-500 font-medium block">Mengulang</span>
+                            <span class="text-2xl font-bold text-rose-600"><?= (int)($summary['total_mengulang'] ?? 0) ?></span>
+                        </div>
+                        <div class="w-10 h-10 rounded-xl bg-rose-50 text-rose-600 flex items-center justify-center font-bold">
+                            <i class="fa fa-exclamation-circle"></i>
+                        </div>
                     </div>
                 </div>
-                <?php endif; ?>
 
-                <!-- Form Grid Matriks Nilai Mahasiswa -->
+                <!-- Read-Only KHS Recap Table -->
                 <div class="bg-white rounded-2xl border border-slate-200/80 shadow-sm p-6 overflow-hidden">
-                    <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-4">
+                    <div class="flex flex-col md:flex-row md:items-center justify-between gap-3 mb-4 pb-4 border-b border-slate-100">
                         <div>
-                            <h3 class="text-base font-bold text-slate-900 m-0">Grid Matriks Penilaian</h3>
-                            <p class="text-xs text-slate-500 mt-0.5">Input skor 0 - 100 pada setiap komponen. Nilai akhir dan konversi huruf dikalkulasi secara otomatis.</p>
+                            <h3 class="text-base font-bold text-slate-900 m-0">Rekapitulasi Nilai KHS Mahasiswa</h3>
+                            <p class="text-xs text-slate-500 mt-0.5 mb-0">
+                                Halaman ini menampilkan rekap resmi KHS secara <strong>read-only</strong>. Untuk mengisi atau mengubah nilai mahasiswa, gunakan tombol <strong>Input / Edit Nilai (Sub-CPMK)</strong> di atas.
+                            </p>
                         </div>
-                        <?php if ($is_obe): ?>
-                        <div>
-                            <button type="button" onclick="document.getElementById('formMatriksNilai').submit()" class="px-5 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl font-bold text-xs shadow-md transition flex items-center gap-2 border-none cursor-pointer">
-                                <i class="fa fa-save"></i> Simpan Seluruh Nilai ke KHS
-                            </button>
+                        <div class="no-print">
+                            <input type="text" id="khsSearchInput" onkeyup="filterKhsTable()" placeholder="Cari NIM atau nama mahasiswa..." class="khs-search-input text-xs px-3.5 w-full md:w-64">
                         </div>
-                        <?php endif; ?>
                     </div>
 
                     <?php if (empty($students)): ?>
                     <div class="p-12 text-center text-slate-400 border border-dashed border-slate-200 rounded-2xl bg-slate-50/50">
                         <i class="fa fa-users text-4xl mb-2 block text-slate-300"></i>
-                        Belum ada mahasiswa yang mengambil mata kuliah ini pada rencana studi (KRS berstatus DISETUJUI).
+                        Belum ada mahasiswa yang mengambil mata kuliah ini dengan KRS berstatus <strong>DISETUJUI</strong>.
                     </div>
                     <?php else: ?>
-                    <form action="<?= base_url('dosen/nilai/save_matriks') ?>" method="POST" id="formMatriksNilai">
-                        <input type="hidden" name="penawaran_id" value="<?= $course->id ?>">
-
-                        <div class="overflow-x-auto rounded-2xl border border-slate-200">
-                            <table class="w-full text-left border-collapse text-xs">
-                                <thead>
-                                    <tr class="bg-slate-100 text-slate-800 font-bold border-b border-slate-200">
-                                        <th class="py-3 px-3 w-10 text-center sticky left-0 bg-slate-100 z-10">No</th>
-                                        <th class="py-3 px-3 w-28 sticky left-10 bg-slate-100 z-10">NIM</th>
-                                        <th class="py-3 px-4 min-w-[200px]">Nama Mahasiswa</th>
-
-                                        <?php if ($is_obe): ?>
-                                            <?php foreach ($komponens as $kp): ?>
-                                            <th class="py-3 px-3 text-center min-w-[130px] bg-blue-50/60 border-l border-slate-200">
-                                                <span class="block font-bold text-slate-800 text-xs"><?= html_escape($kp->nama_asesmen) ?></span>
-                                                <span class="text-[10px] text-blue-700 font-mono font-bold block mt-0.5">
-                                                    <?= html_escape($kp->kode_cpmk) ?> &bull; <?= number_format($kp->bobot_persen, 0) ?>%
-                                                </span>
-                                            </th>
-                                            <?php endforeach; ?>
-                                        <?php endif; ?>
-
-                                        <th class="py-3 px-3 w-28 text-center bg-slate-100 border-l border-slate-200">Nilai Akhir</th>
-                                        <th class="py-3 px-3 w-20 text-center bg-slate-100">Grade</th>
-                                        <th class="py-3 px-3 w-20 text-center bg-slate-100">Indeks</th>
-                                    </tr>
-                                </thead>
-                                <tbody class="divide-y divide-slate-100 bg-white">
-                                    <?php $sno = 1; foreach ($students as $stu): ?>
-                                    <tr class="hover:bg-slate-50/80 transition student-row" data-krsid="<?= $stu->krs_detail_id ?>">
-                                        <td class="py-3 px-3 text-center text-slate-500 font-medium sticky left-0 bg-white"><?= $sno++ ?></td>
-                                        <td class="py-3 px-3 font-mono font-bold text-slate-900 sticky left-10 bg-white">
-                                            <?= html_escape($stu->nim) ?>
-                                        </td>
-                                        <td class="py-3 px-4 font-semibold text-slate-800">
-                                            <?= html_escape($stu->nama_mahasiswa) ?>
-                                            <span class="text-[10px] text-slate-400 block font-normal"><?= html_escape($stu->prodi_mahasiswa ?: 'Mahasiswa') ?></span>
-                                        </td>
-
-                                        <?php if ($is_obe): ?>
-                                            <?php foreach ($komponens as $kp): ?>
-                                            <?php
-                                                $val = isset($stu->scores[$kp->id]) ? (float)$stu->scores[$kp->id] : '';
-                                            ?>
-                                            <td class="py-2 px-3 text-center border-l border-slate-100 bg-blue-50/20">
-                                                <input type="number" step="0.01" min="0" max="100"
-                                                       name="grades[<?= $stu->krs_detail_id ?>][<?= $kp->id ?>]"
-                                                       value="<?= $val ?>"
-                                                       placeholder="0 - 100"
-                                                       data-bobot="<?= (float)$kp->bobot_persen ?>"
-                                                       oninput="calculateStudentFinal(this)"
-                                                       class="w-20 text-center font-bold text-xs px-2 py-1.5 border border-slate-200 rounded-lg focus:border-blue-500 focus:bg-white focus:outline-none transition score-input">
-                                            </td>
-                                            <?php endforeach; ?>
-                                        <?php endif; ?>
-
-                                        <!-- Nilai Akhir -->
-                                        <td class="py-3 px-3 text-center font-mono font-black text-sm text-slate-900 border-l border-slate-200 final-score-cell">
-                                            <?= $stu->final_obe_numeric !== null ? number_format($stu->final_obe_numeric, 2) : '-' ?>
-                                        </td>
-
-                                        <!-- Grade Huruf -->
-                                        <td class="py-3 px-3 text-center grade-cell">
-                                            <span class="inline-block px-2.5 py-0.5 rounded-full font-bold text-xs <?= (!empty($stu->final_obe_grade) && $stu->final_obe_grade !== '-') ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-100 text-slate-500' ?>">
-                                                <?= $stu->final_obe_grade ?: '-' ?>
-                                            </span>
-                                        </td>
-
-                                        <!-- Indeks -->
-                                        <td class="py-3 px-3 text-center font-bold text-slate-600 index-cell">
-                                            <?= $stu->final_obe_index !== null ? number_format((float)$stu->final_obe_index, 2) : '0.00' ?>
-                                        </td>
-                                    </tr>
+                    <div class="overflow-x-auto rounded-2xl border border-slate-200">
+                        <table class="w-full text-left border-collapse text-xs" id="rekapKhsTable">
+                            <thead>
+                                <tr class="bg-slate-100 text-slate-800 font-bold border-b border-slate-200">
+                                    <th class="py-3 px-3 w-12 text-center">No</th>
+                                    <th class="py-3 px-3 w-28">NIM</th>
+                                    <th class="py-3 px-4 min-w-[200px]">Nama Mahasiswa</th>
+                                    <?php foreach (($sub_cpmks ?? []) as $sub): ?>
+                                    <?php
+                                        $k_sub = !empty($sub->kode_sub) ? $sub->kode_sub : $sub->kode_sub_cpmk;
+                                        $inst = !empty($sub->instrumen_evaluasi) ? $sub->instrumen_evaluasi : ($sub->bentuk_evaluasi ?? 'Tugas');
+                                    ?>
+                                    <th class="py-3 px-2.5 text-center min-w-[95px] bg-blue-50/60 border-l border-slate-200" title="<?= html_escape($sub->deskripsi ?? '') ?>">
+                                        <span class="block font-mono font-bold text-[11px] text-blue-900"><?= html_escape($k_sub) ?></span>
+                                        <span class="block text-[10px] font-normal text-slate-500"><?= html_escape($inst) ?> (<?= number_format((float)$sub->bobot_nilai, 0) ?>%)</span>
+                                    </th>
                                     <?php endforeach; ?>
-                                </tbody>
-                            </table>
-                        </div>
+                                    <th class="py-3 px-3 text-center w-24 bg-indigo-50 text-indigo-900 border-l border-slate-200">Nilai Akhir</th>
+                                    <th class="py-3 px-2.5 text-center w-20 bg-indigo-50 text-indigo-900">Grade</th>
+                                    <th class="py-3 px-2.5 text-center w-20 bg-indigo-50 text-indigo-900">Indeks</th>
+                                    <th class="py-3 px-2.5 text-center w-20 bg-indigo-50 text-indigo-900">N &times; K</th>
+                                    <th class="py-3 px-3 text-center w-28 bg-indigo-50 text-indigo-900">Status</th>
+                                </tr>
+                            </thead>
+                            <tbody class="divide-y divide-slate-100 bg-white">
+                                <?php $no = 1; foreach ($students as $st): ?>
+                                <tr class="hover:bg-slate-50/80 transition khs-row">
+                                    <td class="py-3 px-3 text-center text-slate-500 font-medium"><?= $no++ ?></td>
+                                    <td class="py-3 px-3 font-mono font-bold text-slate-900 khs-nim"><?= html_escape($st->nim) ?></td>
+                                    <td class="py-3 px-4 font-semibold text-slate-800 khs-name"><?= html_escape($st->nama_lengkap) ?></td>
 
-                        <?php if ($is_obe): ?>
-                        <div class="mt-6 flex items-center justify-between border-t border-slate-100 pt-4 flex-wrap gap-4">
-                            <div class="text-xs text-slate-500">
-                                <i class="fa fa-info-circle text-blue-500 mr-1"></i> Menyimpan nilai otomatis meng-update tabel <strong>nilai_cpmk</strong> dan memperbarui nilai akhir di <strong>khs_nilai</strong>.
-                            </div>
-                            <button type="submit" class="px-6 py-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl font-bold text-xs shadow-md transition flex items-center gap-2 border-none cursor-pointer">
-                                <i class="fa fa-save"></i> Simpan Seluruh Nilai ke KHS
-                            </button>
-                        </div>
-                        <?php endif; ?>
-                    </form>
+                                    <?php foreach (($sub_cpmks ?? []) as $sub): ?>
+                                        <?php $sc_val = $st->sub_scores[(int)$sub->id] ?? null; ?>
+                                        <td class="py-3 px-2.5 text-center font-mono border-l border-slate-100 <?= ($sc_val !== null) ? 'font-semibold text-slate-800' : 'text-slate-300' ?>">
+                                            <?= ($sc_val !== null) ? number_format((float)$sc_val, 1) : '-' ?>
+                                        </td>
+                                    <?php endforeach; ?>
+
+                                    <td class="py-3 px-3 text-center border-l border-slate-200 font-mono font-bold text-sm <?= $st->has_nilai ? 'text-indigo-700' : 'text-slate-400' ?>">
+                                        <?= $st->has_nilai ? number_format((float)$st->rekap_angka, 2) : '-' ?>
+                                    </td>
+                                    <td class="py-3 px-2.5 text-center">
+                                        <?php
+                                            $h = $st->rekap_huruf;
+                                            $gClass = 'bg-slate-100 text-slate-500 border-slate-200';
+                                            if (in_array($h, ['A', 'A-'])) $gClass = 'bg-emerald-100 text-emerald-800 border-emerald-300';
+                                            elseif (in_array($h, ['B+', 'B', 'B-'])) $gClass = 'bg-blue-100 text-blue-800 border-blue-300';
+                                            elseif (in_array($h, ['C+', 'C'])) $gClass = 'bg-amber-100 text-amber-800 border-amber-300';
+                                            elseif ($h === 'D') $gClass = 'bg-orange-100 text-orange-800 border-orange-300';
+                                            elseif ($h === 'E') $gClass = 'bg-rose-100 text-rose-800 border-rose-300';
+                                        ?>
+                                        <span class="inline-block px-2.5 py-0.5 rounded font-bold text-xs border <?= $gClass ?>">
+                                            <?= html_escape($h) ?>
+                                        </span>
+                                    </td>
+                                    <td class="py-3 px-2.5 text-center font-mono font-semibold text-slate-700">
+                                        <?= $st->has_nilai ? number_format((float)$st->rekap_indeks, 2) : '-' ?>
+                                    </td>
+                                    <td class="py-3 px-2.5 text-center font-mono font-semibold text-slate-700">
+                                        <?= $st->has_nilai ? number_format((float)$st->rekap_nxk, 2) : '-' ?>
+                                    </td>
+                                    <td class="py-3 px-3 text-center whitespace-nowrap">
+                                        <?php if ($st->rekap_status === 'LULUS'): ?>
+                                            <span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">LULUS</span>
+                                        <?php elseif ($st->rekap_status === 'MENGULANG'): ?>
+                                            <span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-rose-50 text-rose-700 border border-rose-200">MENGULANG</span>
+                                        <?php else: ?>
+                                            <span class="px-2.5 py-0.5 rounded-full text-[10px] font-semibold bg-slate-100 text-slate-500 border border-slate-200">BELUM DINILAI</span>
+                                        <?php endif; ?>
+                                    </td>
+                                </tr>
+                                <?php endforeach; ?>
+                            </tbody>
+                        </table>
+                    </div>
                     <?php endif; ?>
                 </div>
 
@@ -241,48 +278,12 @@
 </div>
 
 <script>
-    function calculateStudentFinal(input) {
-        const row = input.closest('.student-row');
-        const scoreInputs = row.querySelectorAll('.score-input');
-        let totalScore = 0.0;
-        let hasAnyInput = false;
-
-        scoreInputs.forEach(inp => {
-            const val = parseFloat(inp.value);
-            const bobot = parseFloat(inp.getAttribute('data-bobot')) || 0.0;
-            if (!isNaN(val)) {
-                hasAnyInput = true;
-                totalScore += (val * (bobot / 100.0));
-            }
+    function filterKhsTable() {
+        const q = (document.getElementById('khsSearchInput')?.value || '').toLowerCase().trim();
+        document.querySelectorAll('#rekapKhsTable .khs-row').forEach(row => {
+            const nim = (row.querySelector('.khs-nim')?.textContent || '').toLowerCase();
+            const name = (row.querySelector('.khs-name')?.textContent || '').toLowerCase();
+            row.style.display = (q === '' || nim.indexOf(q) > -1 || name.indexOf(q) > -1) ? '' : 'none';
         });
-
-        const finalCell = row.querySelector('.final-score-cell');
-        const gradeCell = row.querySelector('.grade-cell');
-        const indexCell = row.querySelector('.index-cell');
-
-        if (hasAnyInput) {
-            const finalNum = Math.round(totalScore * 100) / 100;
-            finalCell.innerText = finalNum.toFixed(2);
-
-            const gradeInfo = convertScoreToGrade(finalNum);
-            gradeCell.innerHTML = `<span class="inline-block px-2.5 py-0.5 rounded-full font-bold text-xs bg-emerald-100 text-emerald-800">${gradeInfo.huruf}</span>`;
-            indexCell.innerText = gradeInfo.indeks.toFixed(2);
-        } else {
-            finalCell.innerText = '-';
-            gradeCell.innerHTML = `<span class="inline-block px-2.5 py-0.5 rounded-full font-bold text-xs bg-slate-100 text-slate-500">-</span>`;
-            indexCell.innerText = '0.00';
-        }
-    }
-
-    function convertScoreToGrade(score) {
-        if (score >= 85.0) return { huruf: 'A',  indeks: 4.0 };
-        if (score >= 80.0) return { huruf: 'A-', indeks: 3.75 };
-        if (score >= 75.0) return { huruf: 'B+', indeks: 3.5 };
-        if (score >= 70.0) return { huruf: 'B',  indeks: 3.0 };
-        if (score >= 65.0) return { huruf: 'B-', indeks: 2.75 };
-        if (score >= 60.0) return { huruf: 'C+', indeks: 2.5 };
-        if (score >= 55.0) return { huruf: 'C',  indeks: 2.0 };
-        if (score >= 45.0) return { huruf: 'D',  indeks: 1.0 };
-        return { huruf: 'E', indeks: 0.0 };
     }
 </script>

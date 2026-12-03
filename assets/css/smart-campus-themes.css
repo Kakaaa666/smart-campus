@@ -703,17 +703,79 @@ body.theme-dosen .brand-icon {
     color: #f1ad79 !important;
 }
 
+@media (max-width: 1120px) {
+    body[class*="theme-"] #pcoded .header-center-brand {
+        left: 114px !important;
+        right: auto !important;
+        transform: translateY(-50%) !important;
+        justify-content: flex-start !important;
+        padding: 0 !important;
+        max-width: calc(100% - 370px) !important;
+        overflow: hidden !important;
+    }
+
+    body[class*="theme-"] #pcoded .header-brand-link .brand-text {
+        font-size: 14px !important;
+        letter-spacing: 1.1px !important;
+        overflow: hidden !important;
+        text-overflow: ellipsis !important;
+    }
+
+    body[class*="theme-"] #pcoded .header-navbar .navbar-wrapper .navbar-container {
+        padding-right: 10px !important;
+    }
+
+    body[class*="theme-"] #pcoded .header-navbar .navbar-wrapper .navbar-container .nav-right {
+        gap: 10px !important;
+    }
+
+    body[class*="theme-"] #pcoded .header-navbar .navbar-wrapper .navbar-container .nav-right li.user-profile > a.user-profile-badge,
+    body[class*="theme-"] #pcoded .header-navbar .navbar-wrapper .navbar-container .nav-right li.user-profile > a {
+        min-width: auto !important;
+        max-width: 220px !important;
+        padding: 3px 12px 3px 4px !important;
+    }
+}
+
 @media (max-width: 767px) {
     body .main-body .page-wrapper {
         padding: 18px 14px !important;
     }
 
-    body .header-center-brand {
-        padding: 0 14px !important;
+    body[class*="theme-"] #pcoded .header-brand-link .brand-text {
+        font-size: 13px !important;
+        letter-spacing: 0.8px !important;
+    }
+}
+
+@media (max-width: 680px) {
+    body[class*="theme-"] #pcoded .header-navbar .navbar-wrapper .navbar-container .nav-left > li:nth-child(2) {
+        display: none !important;
     }
 
-    body .brand-text {
-        font-size: 13px !important;
+    body[class*="theme-"] #pcoded .header-center-brand {
+        left: 62px !important;
+        max-width: calc(100% - 185px) !important;
+    }
+
+    body[class*="theme-"] #pcoded .header-navbar .navbar-wrapper .navbar-container .nav-right {
+        gap: 8px !important;
+    }
+
+    body[class*="theme-"] #pcoded .header-navbar .navbar-wrapper .navbar-container .nav-right li.user-profile > a.user-profile-badge,
+    body[class*="theme-"] #pcoded .header-navbar .navbar-wrapper .navbar-container .nav-right li.user-profile > a {
+        max-width: none !important;
+        padding: 3px 8px 3px 4px !important;
+        gap: 6px !important;
+    }
+
+    body[class*="theme-"] #pcoded .header-navbar .navbar-wrapper .navbar-container .nav-right li.user-profile .user-info-wrapper {
+        display: none !important;
+    }
+
+    body[class*="theme-"] #pcoded .header-navbar .navbar-wrapper .navbar-container .nav-right li.user-profile i.profile-arrow,
+    body[class*="theme-"] #pcoded .header-navbar .navbar-wrapper .navbar-container .nav-right li.user-profile i.ti-angle-down {
+        margin-left: 2px !important;
     }
 }
 

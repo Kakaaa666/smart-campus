@@ -11,6 +11,8 @@ class Cpl extends MY_Role_Controller
     {
         parent::__construct();
         $this->load->model('M_obe');
+        $this->load->model('M_auth');
+        $this->load->model('shared/M_akademik');
         $this->load->helper(['form', 'url']);
 
         // Proteksi spesifik Kaprodi: Dosen dengan session is_kaprodi == 1 (atau Super Admin)
@@ -49,6 +51,12 @@ class Cpl extends MY_Role_Controller
             $prodi_id = (int)$this->input->get('prodi_id');
         }
 
+        // Redirect tautan lama ?tab=dosen_mk ke halaman khusus Plotting Dosen Pengampu
+        if ($this->input->get('tab', TRUE) === 'dosen_mk') {
+            redirect('kaprodi/cpl/plotting' . ($prodi_id != 1 ? '?prodi_id=' . $prodi_id : ''));
+            return;
+        }
+
         $kategori_filter = $this->input->get('kategori', TRUE);
         $kategori = !empty($kategori_filter) ? trim($kategori_filter) : null;
 
@@ -59,6 +67,11 @@ class Cpl extends MY_Role_Controller
         $cpls = $this->M_obe->get_cpl_list($prodi_id, $kategori);
         $cpl_mk_data = $this->M_obe->get_cpl_mk_matrix_data($prodi_id);
         $matrix_data = $this->M_obe->get_curriculum_matrix($prodi_id);
+
+        $active_tab = $this->input->get('tab', TRUE) ?: 'profil';
+        if (!in_array($active_tab, ['profil', 'cpl', 'cpl_mk'], true)) {
+            $active_tab = 'profil';
+        }
 
         $data = [
             'title'             => 'Kurikulum OBE: Profil Lulusan, CPL & Matriks MK - Smart Campus',
@@ -74,13 +87,53 @@ class Cpl extends MY_Role_Controller
             'matrix_data'       => $matrix_data,
             'kategori_filter'   => $kategori,
             'prodi_id'          => $prodi_id,
-            'active_tab'        => $this->input->get('tab', TRUE) ?: 'profil',
+            'active_tab'        => $active_tab,
         ];
 
         $this->load->view('templates/header', $data);
         $this->load->view('templates/topbar', $data);
         $this->load->view('templates/sidebar', $data);
         $this->load->view('kaprodi/cpl/index', $data);
+        $this->load->view('templates/footer', $data);
+    }
+
+    /**
+     * Halaman Khusus: Plotting Dosen Pengampu Mata Kuliah & Tambah Dosen Baru
+     */
+    public function plotting()
+    {
+        $session_prodi = (int)$this->session->userdata('prodi_id');
+        $prodi_id = $session_prodi > 0 ? $session_prodi : 1;
+
+        if ((int)$this->session->userdata('role') === 1 && $this->input->get('prodi_id')) {
+            $prodi_id = (int)$this->input->get('prodi_id');
+        }
+
+        $prodi = $this->M_obe->get_prodi($prodi_id);
+        $all_prodi = $this->M_obe->get_all_prodi();
+        $prodi_lecturers = $this->M_obe->get_prodi_lecturers($prodi_id, $prodi ? $prodi->nama_prodi : null);
+        $course_assignments = $this->M_obe->get_prodi_course_assignments($prodi_id);
+        $all_mata_kuliah = $this->db->select('id, kode, nama')->order_by('kode', 'ASC')->get('mata_kuliah')->result();
+        $active_period = $this->M_akademik->get_active_period();
+
+        $data = [
+            'title'              => 'Plotting Dosen Pengampu Mata Kuliah - Smart Campus',
+            'page_title'         => 'Plotting Dosen Pengampu Mata Kuliah',
+            'page_desc'          => 'Kelola daftar dosen dan penugasan dosen pengampu setiap kelas mata kuliah Program Studi.',
+            'card_subtitle'      => 'Program Studi ' . ($prodi ? $prodi->nama_prodi : 'Teknik Informatika'),
+            'prodi'              => $prodi,
+            'all_prodi'          => $all_prodi,
+            'prodi_lecturers'    => $prodi_lecturers,
+            'course_assignments' => $course_assignments,
+            'all_mata_kuliah'    => $all_mata_kuliah,
+            'active_period'      => $active_period,
+            'prodi_id'           => $prodi_id,
+        ];
+
+        $this->load->view('templates/header', $data);
+        $this->load->view('templates/topbar', $data);
+        $this->load->view('templates/sidebar', $data);
+        $this->load->view('kaprodi/cpl/plotting', $data);
         $this->load->view('templates/footer', $data);
     }
 
@@ -247,13 +300,14 @@ class Cpl extends MY_Role_Controller
     }
 
     /**
-     * Simpan Matriks CPL-MK dan Validasi Total Bobot Tepat 100%
+     * Simpan Matriks CPL-MK (Level IRM & Validasi Total Bobot Tepat 100%)
      */
     public function save_cpl_mk()
     {
         $cpl_id = (int)$this->input->post('cpl_id');
         $prodi_id = (int)$this->input->post('prodi_id') ?: 1;
         $mk_weights = (array)$this->input->post('mk_weights'); // [mata_kuliah_id => bobot]
+        $mk_irm     = (array)$this->input->post('mk_irm');     // [mata_kuliah_id => I|R|M]
 
         if ($cpl_id <= 0) {
             $this->session->set_flashdata('error', 'CPL yang dipilih tidak valid.');
@@ -261,7 +315,7 @@ class Cpl extends MY_Role_Controller
             return;
         }
 
-        $result = $this->M_obe->save_cpl_mk_matrix($cpl_id, $mk_weights);
+        $result = $this->M_obe->save_cpl_mk_matrix($cpl_id, $mk_weights, $mk_irm);
 
         if ($result['success']) {
             $this->session->set_flashdata('success', $result['message']);
@@ -269,6 +323,29 @@ class Cpl extends MY_Role_Controller
             $this->session->set_flashdata('error', $result['message']);
         }
 
+        redirect('kaprodi/cpl?tab=cpl_mk' . ($prodi_id != 1 ? '&prodi_id=' . $prodi_id : ''));
+    }
+
+    /**
+     * Update cepat level IRM (I / R / M) oleh Kaprodi langsung dari tabel Matriks CPL-MK
+     */
+    public function update_irm()
+    {
+        $cpl_id = (int)$this->input->post('cpl_id');
+        $mk_id  = (int)$this->input->post('mata_kuliah_id');
+        $level  = trim((string)$this->input->post('level_irm', TRUE));
+
+        $result = $this->M_obe->update_cpl_mk_irm($cpl_id, $mk_id, $level);
+
+        if ($this->input->is_ajax_request() || strpos((string)$this->input->get_request_header('Accept'), 'application/json') !== false) {
+            $this->output
+                 ->set_content_type('application/json')
+                 ->set_output(json_encode($result));
+            return;
+        }
+
+        $prodi_id = (int)$this->input->post('prodi_id') ?: 1;
+        $this->session->set_flashdata($result['success'] ? 'success' : 'error', $result['message']);
         redirect('kaprodi/cpl?tab=cpl_mk' . ($prodi_id != 1 ? '&prodi_id=' . $prodi_id : ''));
     }
 
@@ -295,23 +372,261 @@ class Cpl extends MY_Role_Controller
     }
 
     /**
-     * Mengambil data bobot CPL-MK untuk modal setting bobot
+     * Mengambil data bobot & level IRM CPL-MK untuk modal setting
      */
     public function get_cpl_mk_json($cpl_id)
     {
         $cpl = $this->M_obe->get_cpl_by_id_obe((int)$cpl_id);
-        $rows = $this->db->where('cpl_id', (int)$cpl_id)->get('cpl_mk')->result();
+        $rows = $this->db->select('cpl_mk.mata_kuliah_id, cpl_mk.bobot_cpl, cpl_mk.level_irm, mata_kuliah.kode, mata_kuliah.nama')
+                         ->from('cpl_mk')
+                         ->join('mata_kuliah', 'mata_kuliah.id = cpl_mk.mata_kuliah_id', 'inner')
+                         ->where('cpl_mk.cpl_id', (int)$cpl_id)
+                         ->order_by('mata_kuliah.kode', 'ASC')
+                         ->get()
+                         ->result();
         $weights = [];
+        $irm_levels = [];
+        $items = [];
         foreach ($rows as $r) {
-            $weights[$r->mata_kuliah_id] = (float)$r->bobot_cpl;
+            $lvl = !empty($r->level_irm) ? strtoupper(trim($r->level_irm)) : '';
+            $b = (float)$r->bobot_cpl;
+            if (!in_array($lvl, ['I', 'R', 'M'], true) && $b <= 0) {
+                continue;
+            }
+            $weights[$r->mata_kuliah_id] = $b;
+            if ($lvl !== '') {
+                $irm_levels[$r->mata_kuliah_id] = $lvl;
+            }
+            $items[] = [
+                'mata_kuliah_id' => (int)$r->mata_kuliah_id,
+                'kode'           => $r->kode,
+                'nama'           => $r->nama,
+                'level_irm'      => $lvl ?: ($b <= 25.0 ? 'I' : ($b <= 35.0 ? 'R' : 'M')),
+                'bobot_cpl'      => $b
+            ];
         }
 
         $this->output
              ->set_content_type('application/json')
              ->set_output(json_encode([
-                 'cpl' => $cpl,
-                 'weights' => $weights
+                 'cpl'        => $cpl,
+                 'weights'    => $weights,
+                 'irm_levels' => $irm_levels,
+                 'items'      => $items
              ]));
+    }
+
+    /**
+     * Tambah atau Edit Data Dosen Pengampu (Nama, Jurusan/Prodi, NIDN, Email, Password)
+     */
+    public function save_dosen()
+    {
+        $session_prodi = (int)$this->session->userdata('prodi_id');
+        $prodi_id = $session_prodi > 0 ? $session_prodi : 1;
+        if ((int)$this->session->userdata('role') === 1 && $this->input->post('prodi_id')) {
+            $prodi_id = (int)$this->input->post('prodi_id');
+        }
+        $redirect_url = 'kaprodi/cpl/plotting' . ($prodi_id != 1 ? '?prodi_id=' . $prodi_id : '');
+
+        $dosen_id     = (int)$this->input->post('dosen_id');
+        $nidn         = trim((string)$this->input->post('nidn', TRUE));
+        $nama_lengkap = trim((string)$this->input->post('nama_lengkap', TRUE));
+        $dosen_prodi  = trim((string)$this->input->post('dosen_prodi', TRUE));
+        $email        = trim((string)$this->input->post('email', TRUE));
+        $password     = (string)$this->input->post('password');
+        $telepon      = trim((string)$this->input->post('telepon', TRUE));
+
+        if ($nama_lengkap === '' || $dosen_prodi === '' || $email === '') {
+            $this->session->set_flashdata('error', 'Nama Lengkap, Jurusan / Program Studi, dan Email Login wajib diisi.');
+            redirect($redirect_url);
+            return;
+        }
+
+        if (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
+            $this->session->set_flashdata('error', 'Format email dosen tidak valid.');
+            redirect($redirect_url);
+            return;
+        }
+
+        // Tentukan prodi_id & fakultas dosen berdasarkan Jurusan / Program Studi yang dipilih
+        $target_prodi_id = null;
+        $target_prodi_name = $dosen_prodi;
+        $target_fakultas = 'Fakultas Teknologi Informasi';
+
+        if (strcasecmp($dosen_prodi, 'Umum') === 0) {
+            $target_prodi_id = null;
+            $target_prodi_name = 'Umum';
+            $target_fakultas = 'Mata Kuliah Umum (MKU)';
+        } else {
+            $matched_prodi = $this->db->where('nama_prodi', $dosen_prodi)->get('prodi')->row();
+            if ($matched_prodi) {
+                $target_prodi_id = (int)$matched_prodi->id;
+                $target_prodi_name = $matched_prodi->nama_prodi;
+                $target_fakultas = !empty($matched_prodi->fakultas) ? $matched_prodi->fakultas : $target_fakultas;
+            }
+        }
+
+        // Mode Edit Dosen yang sudah ada
+        if ($dosen_id > 0) {
+            $existing = $this->db->where('id', $dosen_id)->where('role', 4)->get('akun_biro')->row();
+            if (!$existing) {
+                $this->session->set_flashdata('error', 'Data dosen yang akan diperbarui tidak ditemukan.');
+                redirect($redirect_url);
+                return;
+            }
+
+            $dup_email = $this->db->where('email', $email)->where('id !=', $dosen_id)->count_all_results('akun_biro');
+            if ($dup_email > 0) {
+                $this->session->set_flashdata('error', 'Email "' . $email . '" sudah digunakan oleh akun lain.');
+                redirect($redirect_url);
+                return;
+            }
+
+            if ($nidn !== '') {
+                $dup_nidn = $this->db->where('nim', $nidn)->where('id !=', $dosen_id)->count_all_results('akun_biro');
+                if ($dup_nidn > 0) {
+                    $this->session->set_flashdata('error', 'NIDN/NIP "' . $nidn . '" sudah digunakan oleh akun lain.');
+                    redirect($redirect_url);
+                    return;
+                }
+            }
+
+            $update_data = [
+                'nama_lengkap' => $nama_lengkap,
+                'email'        => $email,
+                'prodi_id'     => $target_prodi_id,
+                'prodi'        => $target_prodi_name,
+                'fakultas'     => $target_fakultas,
+                'telepon'      => $telepon !== '' ? $telepon : null,
+                'updated_at'   => date('Y-m-d H:i:s')
+            ];
+
+            if ($nidn !== '') {
+                $update_data['nim'] = $nidn;
+            }
+
+            if ($password !== '') {
+                if (strlen($password) < 6) {
+                    $this->session->set_flashdata('error', 'Password baru minimal 6 karakter.');
+                    redirect($redirect_url);
+                    return;
+                }
+                $update_data['password'] = password_hash($password, PASSWORD_DEFAULT);
+            }
+
+            $this->db->where('id', $dosen_id)->update('akun_biro', $update_data);
+            $this->session->set_flashdata('success', 'Data dosen "' . $nama_lengkap . '" (' . $target_prodi_name . ') berhasil diperbarui.');
+            redirect($redirect_url);
+            return;
+        }
+
+        // Mode Tambah Dosen Baru
+        if ($password === '' || strlen($password) < 6) {
+            $this->session->set_flashdata('error', 'Password dosen baru wajib diisi minimal 6 karakter.');
+            redirect($redirect_url);
+            return;
+        }
+
+        if ($nidn === '') {
+            $nidn = 'DSN-' . date('ymd') . rand(10, 99);
+        }
+
+        $dup_email = $this->db->where('email', $email)->count_all_results('akun_biro');
+        if ($dup_email > 0) {
+            $this->session->set_flashdata('error', 'Email "' . $email . '" sudah terdaftar. Gunakan email lain.');
+            redirect($redirect_url);
+            return;
+        }
+
+        $dup_nidn = $this->db->where('nim', $nidn)->count_all_results('akun_biro');
+        if ($dup_nidn > 0) {
+            $this->session->set_flashdata('error', 'NIDN/NIP "' . $nidn . '" sudah terdaftar.');
+            redirect($redirect_url);
+            return;
+        }
+
+        $insert_data = [
+            'nim'          => $nidn,
+            'nama_lengkap' => $nama_lengkap,
+            'email'        => $email,
+            'password'     => $password,
+            'role'         => 4,
+            'is_kaprodi'   => 0,
+            'prodi_id'     => $target_prodi_id,
+            'prodi'        => $target_prodi_name,
+            'fakultas'     => $target_fakultas,
+            'telepon'      => $telepon !== '' ? $telepon : null,
+            'foto'         => 'avatar-4.png'
+        ];
+
+        $ok = $this->M_auth->insert_user($insert_data);
+        if ($ok) {
+            $this->session->set_flashdata('success', 'Dosen "' . $nama_lengkap . '" (Jurusan ' . $target_prodi_name . ') berhasil ditambahkan dan siap ditugaskan mengampu mata kuliah.');
+        } else {
+            $this->session->set_flashdata('error', 'Gagal menyimpan data dosen baru.');
+        }
+
+        redirect($redirect_url);
+    }
+
+    /**
+     * Tetapkan / Ganti Dosen Pengampu pada Kelas Penawaran Mata Kuliah
+     */
+    public function assign_dosen()
+    {
+        $session_prodi = (int)$this->session->userdata('prodi_id');
+        $prodi_id = $session_prodi > 0 ? $session_prodi : 1;
+        if ((int)$this->session->userdata('role') === 1 && $this->input->post('prodi_id')) {
+            $prodi_id = (int)$this->input->post('prodi_id');
+        }
+        $redirect_url = 'kaprodi/cpl/plotting' . ($prodi_id != 1 ? '?prodi_id=' . $prodi_id : '');
+
+        $penawaran_id = (int)$this->input->post('penawaran_id');
+        $dosen_id     = (int)$this->input->post('dosen_id');
+
+        $result = $this->M_obe->assign_lecturer_to_penawaran($penawaran_id, $dosen_id);
+        if ($result['success']) {
+            $this->session->set_flashdata('success', $result['message']);
+        } else {
+            $this->session->set_flashdata('error', $result['message']);
+        }
+
+        redirect($redirect_url);
+    }
+
+    /**
+     * Tambah Plotting Kelas Mata Kuliah Baru & Dosen Pengampunya
+     */
+    public function add_plotting_mk()
+    {
+        $session_prodi = (int)$this->session->userdata('prodi_id');
+        $prodi_id = $session_prodi > 0 ? $session_prodi : 1;
+        if ((int)$this->session->userdata('role') === 1 && $this->input->post('prodi_id')) {
+            $prodi_id = (int)$this->input->post('prodi_id');
+        }
+        $redirect_url = 'kaprodi/cpl/plotting' . ($prodi_id != 1 ? '?prodi_id=' . $prodi_id : '');
+
+        $payload = [
+            'prodi_id'          => $prodi_id,
+            'mata_kuliah_id'    => (int)$this->input->post('mata_kuliah_id'),
+            'dosen_id'          => (int)$this->input->post('dosen_id'),
+            'semester'          => (int)$this->input->post('semester'),
+            'sks'               => (int)$this->input->post('sks'),
+            'kelas'             => trim((string)$this->input->post('kelas', TRUE)),
+            'tahun_akademik'    => trim((string)$this->input->post('tahun_akademik', TRUE)),
+            'semester_akademik' => trim((string)$this->input->post('semester_akademik', TRUE)),
+            'hari'              => trim((string)$this->input->post('hari', TRUE)),
+            'ruangan'           => trim((string)$this->input->post('ruangan', TRUE)),
+        ];
+
+        $result = $this->M_obe->create_course_assignment_offering($payload);
+        if ($result['success']) {
+            $this->session->set_flashdata('success', $result['message']);
+        } else {
+            $this->session->set_flashdata('error', $result['message']);
+        }
+
+        redirect($redirect_url);
     }
 }
 

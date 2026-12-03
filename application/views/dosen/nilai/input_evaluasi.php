@@ -27,6 +27,11 @@
     .obe-eval-table th, .obe-eval-table td {
         vertical-align: middle !important;
     }
+    .score-input {
+        border: 1px solid #cbd5e1 !important;
+        background-color: #ffffff;
+        color: #0f172a;
+    }
     .score-input:focus {
         background-color: #ecfdf5 !important;
         border-color: #10b981 !important;
@@ -224,9 +229,10 @@
                                 <tbody class="divide-y divide-slate-100 bg-white">
                                     <?php $no = 1; foreach ($students as $st): ?>
                                     <tr class="hover:bg-slate-50/80 transition eval-row" data-krs-id="<?= $st->krs_id ?>" data-krs-detail-id="<?= $st->krs_detail_id ?>">
-                                        <input type="hidden" name="krs_map[<?= $st->krs_detail_id ?>]" value="<?= $st->krs_id ?>">
-                                        
-                                        <td class="py-2.5 px-3 text-center text-slate-500 sticky left-0 bg-white z-10"><?= $no++ ?></td>
+                                        <td class="py-2.5 px-3 text-center text-slate-500 sticky left-0 bg-white z-10">
+                                            <input type="hidden" name="krs_map[<?= $st->krs_detail_id ?>]" value="<?= $st->krs_id ?>">
+                                            <?= $no++ ?>
+                                        </td>
                                         <td class="py-2.5 px-3 font-mono font-bold text-slate-900 sticky left-10 bg-white z-10 student-nim">
                                             <?= html_escape($st->nim) ?>
                                         </td>
@@ -237,9 +243,12 @@
                                         <!-- Input Nilai per Sub-CPMK -->
                                         <?php foreach ($sub_cpmks as $colIdx => $sub): ?>
                                             <?php
+                                                $key_k_pref = 'k_' . $st->krs_id . '_' . $sub->id;
+                                                $key_kd_pref = 'kd_' . $st->krs_detail_id . '_' . $sub->id;
                                                 $key_k = $st->krs_id . '_' . $sub->id;
                                                 $key_kd = $st->krs_detail_id . '_' . $sub->id;
-                                                $val = isset($scores[$key_k]) ? (float)$scores[$key_k] : (isset($scores[$key_kd]) ? (float)$scores[$key_kd] : 0.0);
+                                                $has_saved = isset($scores[$key_k_pref]) || isset($scores[$key_kd_pref]) || isset($scores[$key_k]) || isset($scores[$key_kd]);
+                                                $val = $scores[$key_k_pref] ?? $scores[$key_kd_pref] ?? $scores[$key_k] ?? $scores[$key_kd] ?? null;
                                             ?>
                                             <td class="py-2 px-2 text-center border-l border-slate-100">
                                                 <input type="number" 
@@ -247,13 +256,13 @@
                                                        min="0" 
                                                        max="100" 
                                                        name="scores[<?= $st->krs_detail_id ?>][<?= $sub->id ?>]" 
-                                                       value="<?= $val > 0 ? (float)$val : '' ?>" 
+                                                       value="<?= $has_saved ? (float)$val : '' ?>" 
                                                        placeholder="0" 
                                                        data-weight="<?= (float)$sub->bobot_nilai ?>" 
                                                        data-col-index="<?= $colIdx ?>"
                                                        oninput="recalcRow(this)" 
                                                        onkeydown="handleKeyNav(event, this)"
-                                                       class="w-18 text-center text-xs font-mono font-bold px-2.5 py-1.5 border border-slate-200 rounded-lg score-input focus:outline-none transition">
+                                                       class="w-20 text-center text-xs font-mono font-bold px-2.5 py-1.5 rounded-lg score-input focus:outline-none transition">
                                             </td>
                                         <?php endforeach; ?>
 

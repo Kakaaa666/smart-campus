@@ -244,32 +244,31 @@ class Nilai extends MY_Role_Controller
     }
 
     /**
-     * Matriks Input Nilai Mahasiswa Terintegrasi dengan Komponen Asesmen & Sinkronisasi KHS
+     * Rekap Nilai KHS Mahasiswa (Read-Only) tersinkronisasi dari Evaluasi Sub-CPMK
      */
     public function matriks($penawaran_id)
     {
-        $is_superadmin = ((int)$this->session->userdata('role') === 1);
-        $is_kaprodi = ((int)$this->session->userdata('is_kaprodi') === 1);
-        $dosen_id = ($is_superadmin || $is_kaprodi) ? 0 : (int)$this->session->userdata('id');
-        $matrix_data = $this->M_obe->get_grading_matrix_data((int)$penawaran_id);
+        $rekap = $this->M_obe->get_rekap_khs_kelas((int)$penawaran_id);
 
-        if (!$matrix_data) {
+        if (!$rekap || !$rekap['course']) {
             show_error('Kelas perkuliahan tidak ditemukan.', 404);
             return;
         }
 
-        $course = $matrix_data['course'];
+        $course = $rekap['course'];
 
         $data = [
-            'title'         => 'Matriks Nilai Mahasiswa - ' . $course->nama_mk,
-            'page_title'    => 'Matriks Penilaian Mahasiswa',
-            'page_desc'     => 'Form grid nilai mahasiswa per komponen asesmen dengan kalkulasi otomatis nilai akhir dan sinkronisasi KHS.',
-            'card_subtitle' => $course->kode_mk . ' - ' . $course->nama_mk . ' (Kelas ' . $course->kelas . ' / ' . $course->tahun_akademik . ')',
-            'course'        => $course,
-            'komponens'     => $matrix_data['komponens'],
-            'total_bobot'   => $matrix_data['total_bobot'],
-            'is_obe'        => $matrix_data['is_obe_configured'],
-            'students'      => $matrix_data['students'],
+            'title'                => 'Rekap Nilai KHS - ' . $course->nama_mk,
+            'page_title'           => 'Rekap Nilai KHS Mahasiswa',
+            'page_desc'            => 'Ringkasan nilai KHS mahasiswa (read-only) yang otomatis tersinkronisasi dari hasil penilaian Sub-CPMK.',
+            'card_subtitle'        => $course->kode_mk . ' - ' . $course->nama_mk . ' (Kelas ' . $course->kelas . ' / ' . $course->tahun_akademik . ')',
+            'course'               => $course,
+            'mata_kuliah'          => $rekap['mata_kuliah'],
+            'sub_cpmks'            => $rekap['sub_cpmks'],
+            'total_bobot_sub_cpmk' => $rekap['total_bobot_sub_cpmk'],
+            'is_rps_published'     => $rekap['is_rps_published'],
+            'students'             => $rekap['students'],
+            'summary'              => $rekap['summary'],
         ];
 
         $this->load->view('templates/header', $data);

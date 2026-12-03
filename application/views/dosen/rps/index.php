@@ -163,8 +163,14 @@
                             <tbody class="divide-y divide-slate-100 bg-white">
                                 <?php if (empty($courses)): ?>
                                 <tr>
-                                    <td colspan="8" class="py-8 text-center text-slate-400">
-                                        Tidak ada mata kuliah aktif yang terdaftar.
+                                    <td colspan="8" class="py-10 text-center text-slate-400">
+                                        <i class="fa fa-user-times text-3xl mb-2 block text-slate-300"></i>
+                                        <?php if (empty($is_superadmin) && empty($is_kaprodi)): ?>
+                                            Anda belum ditugaskan mengampu mata kuliah apa pun.<br>
+                                            <span class="text-[11px] text-slate-400">Silakan hubungi Kaprodi untuk plotting dosen pengampu mata kuliah.</span>
+                                        <?php else: ?>
+                                            Tidak ada mata kuliah aktif yang terdaftar.
+                                        <?php endif; ?>
                                     </td>
                                 </tr>
                                 <?php else: ?>
@@ -175,7 +181,12 @@
                                             <?= html_escape($c->kode) ?>
                                         </td>
                                         <td class="py-3.5 px-4 font-semibold text-slate-800 course-name">
-                                            <?= html_escape($c->nama) ?>
+                                            <span class="block"><?= html_escape($c->nama) ?></span>
+                                            <?php if (!empty($c->dosen_pengampu)): ?>
+                                            <span class="text-[11px] font-normal text-indigo-600 block mt-0.5">
+                                                <i class="fa fa-user-circle-o"></i> <?= html_escape($c->dosen_pengampu) ?>
+                                            </span>
+                                            <?php endif; ?>
                                         </td>
                                         <td class="py-3.5 px-4 text-center">
                                             <?php if ($c->cpl_count > 0): ?>

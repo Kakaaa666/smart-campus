@@ -73,6 +73,7 @@ class Auth extends CI_Controller {
                     'biro_name'    => $role === 2 ? M_auth::biro_label($user->biro) : ($role === 1 ? 'Seluruh Biro' : ($role === 4 ? 'Dosen' : 'Mahasiswa')),
                     'is_kaprodi'   => !empty($user->is_kaprodi) ? (int)$user->is_kaprodi : 0,
                     'prodi_id'     => !empty($user->prodi_id) ? (int)$user->prodi_id : null,
+                    'prodi'        => !empty($user->prodi) ? $user->prodi : null,
                     'foto'         => !empty($user->foto) ? $user->foto : 'avatar-4.png',
                     'is_logged_in' => TRUE
                 ];

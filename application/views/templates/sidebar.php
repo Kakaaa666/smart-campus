@@ -104,7 +104,8 @@ if ($current_role === 2) {
                                         <li class="<?= ($seg1 == 'superadmin' && $seg2 == 'akademik' && $this->uri->segment(3) == 'matakuliah') ? 'active' : '' ?>"><a href="<?= base_url('superadmin/akademik/matakuliah') ?>"><span class="pcoded-micon"><i class="fa fa-book"></i></span><span class="pcoded-mtext">Mata Kuliah</span></a></li>
                                         <li class="<?= ($seg1 == 'superadmin' && $seg2 == 'akademik' && $this->uri->segment(3) == 'kalender') ? 'active' : '' ?>"><a href="<?= base_url('superadmin/akademik/kalender') ?>"><span class="pcoded-micon"><i class="fa fa-calendar"></i></span><span class="pcoded-mtext">Kalender Akademik</span></a></li>
                                         <li class="<?= (($seg1 === 'admin' || $seg1 === 'superadmin') && in_array($seg2, ['katalog-akademik', 'katalog_akademik'], true)) ? 'active' : '' ?>"><a href="<?= base_url('admin/katalog-akademik') ?>"><span class="pcoded-micon"><i class="fa fa-database"></i></span><span class="pcoded-mtext">Master Katalog Akademik</span></a></li>
-                                        <li class="<?= ($seg1 === 'kaprodi' && $seg2 === 'cpl' && $this->uri->segment(3) !== 'evaluasi') ? 'active' : '' ?>"><a href="<?= base_url('kaprodi/cpl') ?>"><span class="pcoded-micon"><i class="fa fa-sitemap text-blue-500"></i></span><span class="pcoded-mtext">Kurikulum OBE &amp; CPL</span></a></li>
+                                        <li class="<?= ($seg1 === 'kaprodi' && $seg2 === 'cpl' && !in_array($this->uri->segment(3), ['evaluasi', 'plotting'], true)) ? 'active' : '' ?>"><a href="<?= base_url('kaprodi/cpl') ?>"><span class="pcoded-micon"><i class="fa fa-sitemap text-blue-500"></i></span><span class="pcoded-mtext">Kurikulum OBE &amp; CPL</span></a></li>
+                                        <li class="<?= ($seg1 === 'kaprodi' && $seg2 === 'cpl' && $this->uri->segment(3) === 'plotting') ? 'active' : '' ?>"><a href="<?= base_url('kaprodi/cpl/plotting') ?>"><span class="pcoded-micon"><i class="fa fa-users text-emerald-500"></i></span><span class="pcoded-mtext">Plotting Dosen Pengampu</span></a></li>
                                         <li class="<?= ($seg1 === 'kaprodi' && $seg2 === 'cpl' && $this->uri->segment(3) === 'evaluasi') ? 'active' : '' ?>"><a href="<?= base_url('kaprodi/cpl/evaluasi') ?>"><span class="pcoded-micon"><i class="fa fa-line-chart text-teal-500"></i></span><span class="pcoded-mtext font-bold">Evaluasi Kurikulum &amp; CPL</span></a></li>
                                         <li class="<?= ($seg1 === 'dosen' && $seg2 === 'rps') ? 'active' : '' ?>"><a href="<?= base_url('dosen/rps') ?>"><span class="pcoded-micon"><i class="fa fa-book text-indigo-500"></i></span><span class="pcoded-mtext">Desain RPS &amp; CPMK</span></a></li>
                                     </ul>
@@ -301,10 +302,17 @@ if ($current_role === 2) {
                                     }
                                 ?>
                                 <?php if ($is_kaprodi_user): ?>
-                                <li class="<?= ($seg1 === 'kaprodi' && $seg2 === 'cpl' && $this->uri->segment(3) !== 'evaluasi') ? 'active' : '' ?>">
+                                <li class="<?= ($seg1 === 'kaprodi' && $seg2 === 'cpl' && !in_array($this->uri->segment(3), ['evaluasi', 'plotting'], true)) ? 'active' : '' ?>">
                                     <a href="<?= base_url('kaprodi/cpl') ?>" class="waves-effect waves-dark">
                                         <span class="pcoded-micon"><i class="fa fa-sitemap text-blue-600"></i></span>
                                         <span class="pcoded-mtext font-bold">Master CPL &amp; Matriks</span>
+                                        <span class="pcoded-mcaret"></span>
+                                    </a>
+                                </li>
+                                <li class="<?= ($seg1 === 'kaprodi' && $seg2 === 'cpl' && $this->uri->segment(3) === 'plotting') ? 'active' : '' ?>">
+                                    <a href="<?= base_url('kaprodi/cpl/plotting') ?>" class="waves-effect waves-dark">
+                                        <span class="pcoded-micon"><i class="fa fa-users text-emerald-600"></i></span>
+                                        <span class="pcoded-mtext font-bold">Plotting Dosen Pengampu</span>
                                         <span class="pcoded-mcaret"></span>
                                     </a>
                                 </li>
@@ -316,7 +324,7 @@ if ($current_role === 2) {
                                     </a>
                                 </li>
                                 <?php endif; ?>
-                                <li class="<?= ($seg1 === 'dosen' && ($seg2 === 'nilai' || $seg2 === 'isi-nilai')) ? 'active' : '' ?>"><a href="<?= base_url('dosen/nilai') ?>" class="waves-effect waves-dark"><span class="pcoded-micon"><i class="fa fa-pencil-square-o text-emerald-600"></i></span><span class="pcoded-mtext font-bold">Penilaian OBE &amp; CPMK</span><span class="pcoded-mcaret"></span></a></li>
+                                <li class="<?= ($seg1 === 'dosen' && ($seg2 === 'nilai' || $seg2 === 'isi-nilai')) ? 'active' : '' ?>"><a href="<?= base_url('dosen/nilai') ?>" class="waves-effect waves-dark"><span class="pcoded-micon"><i class="fa fa-pencil-square-o text-emerald-600"></i></span><span class="pcoded-mtext font-bold">Penilaian OBE</span><span class="pcoded-mcaret"></span></a></li>
                                 <li class="<?= ($seg1 === 'dosen' && $seg2 === 'rps') ? 'active' : '' ?>"><a href="<?= base_url('dosen/rps') ?>" class="waves-effect waves-dark"><span class="pcoded-micon"><i class="fa fa-book text-indigo-600"></i></span><span class="pcoded-mtext font-bold">Desain RPS &amp; CPMK</span><span class="pcoded-mcaret"></span></a></li>
                                 <li class="<?= ($seg1 === 'dosen' && $seg2 === 'revisi-nilai') ? 'active' : '' ?>"><a href="<?= base_url('dosen/revisi-nilai') ?>" class="waves-effect waves-dark"><span class="pcoded-micon"><i class="fa fa-refresh"></i></span><span class="pcoded-mtext">Revisi Nilai</span><span class="pcoded-mcaret"></span></a></li>
                                 <li class="<?= ($seg1 === 'dosen' && $seg2 === 'mahasiswa-bimbingan') ? 'active' : '' ?>"><a href="<?= base_url('dosen/mahasiswa-bimbingan') ?>" class="waves-effect waves-dark"><span class="pcoded-micon"><i class="fa fa-users"></i></span><span class="pcoded-mtext">Mahasiswa Bimbingan</span><span class="pcoded-mcaret"></span></a></li>
