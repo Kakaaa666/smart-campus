@@ -1175,9 +1175,9 @@
                         </select>
                     </div>
 
-                    <div class="row">
-                        <div class="col-md-4 form-group mb-3">
-                            <label for="metode_pembayaran" class="font-weight-bold" style="font-size: 13.5px;">
+                    <div class="row align-items-end">
+                        <div class="col-md-5 form-group mb-3">
+                            <label for="metode_pembayaran" class="font-weight-bold d-block mb-2" style="font-size: 13.5px; line-height: 1.3; white-space: nowrap;">
                                 Metode / Rekening Tujuan <span class="text-danger">*</span>
                             </label>
                             <select name="metode_pembayaran" id="metode_pembayaran" class="form-control" required style="height: 44px; border-radius: 8px; font-size: 14px;">
@@ -1190,18 +1190,18 @@
                             </select>
                         </div>
 
-                        <div class="col-md-4 form-group mb-3">
-                            <label for="tanggal_pembayaran" class="font-weight-bold" style="font-size: 13.5px;">
-                                Tanggal Transfer / Bayar <span class="text-danger">*</span>
+                        <div class="col-md-3 form-group mb-3">
+                            <label for="tanggal_pembayaran" class="font-weight-bold d-block mb-2" style="font-size: 13.5px; line-height: 1.3; white-space: nowrap;">
+                                Tanggal Bayar <span class="text-danger">*</span>
                             </label>
                             <input type="date" name="tanggal_pembayaran" id="tanggal_pembayaran" class="form-control" value="<?= date('Y-m-d') ?>" max="<?= date('Y-m-d') ?>" required style="height: 44px; border-radius: 8px; font-size: 14px;">
                         </div>
                         <div class="col-md-4 form-group mb-3">
-                            <div class="d-flex justify-content-between align-items-center mb-1">
-                                <label for="jam_pembayaran" class="font-weight-bold mb-0" style="font-size: 13.5px;">
-                                    Jam Transfer / Bayar <span class="text-danger">*</span>
+                            <div class="d-flex justify-content-between align-items-center mb-2" style="gap: 8px; flex-wrap: nowrap;">
+                                <label for="jam_pembayaran" class="font-weight-bold mb-0" style="font-size: 13.5px; line-height: 1.3; white-space: nowrap;">
+                                    Jam Bayar <span class="text-danger">*</span>
                                 </label>
-                                <button type="button" class="btn btn-link p-0 text-primary font-weight-bold" id="btnSyncJamNow" title="Sesuaikan dengan jam sekarang" style="font-size: 11px; text-decoration: none; cursor: pointer;">
+                                <button type="button" class="btn btn-link p-0 text-primary font-weight-bold" id="btnSyncJamNow" title="Sesuaikan dengan jam sekarang" style="font-size: 11.5px; line-height: 1.3; text-decoration: none; cursor: pointer; white-space: nowrap; flex-shrink: 0;">
                                     <i class="bi bi-clock-history mr-1"></i>Jam Sekarang
                                 </button>
                             </div>
@@ -1288,9 +1288,9 @@
                         </div>
                     </div>
 
-                    <div class="row">
-                        <div class="col-md-4 form-group mb-3">
-                            <label for="edit_metode_pembayaran" class="font-weight-bold" style="font-size: 13.5px;">
+                    <div class="row align-items-end">
+                        <div class="col-md-5 form-group mb-3">
+                            <label for="edit_metode_pembayaran" class="font-weight-bold d-block mb-2" style="font-size: 13.5px; line-height: 1.3; white-space: nowrap;">
                                 Metode Pembayaran <span class="text-danger">*</span>
                             </label>
                             <select name="metode_pembayaran" id="edit_metode_pembayaran" class="form-control" required style="height: 44px; border-radius: 8px;">
@@ -1302,18 +1302,18 @@
                             </select>
                         </div>
 
-                        <div class="col-md-4 form-group mb-3">
-                            <label for="edit_tanggal_pembayaran" class="font-weight-bold" style="font-size: 13.5px;">
-                                Tanggal Transfer / Bayar <span class="text-danger">*</span>
+                        <div class="col-md-3 form-group mb-3">
+                            <label for="edit_tanggal_pembayaran" class="font-weight-bold d-block mb-2" style="font-size: 13.5px; line-height: 1.3; white-space: nowrap;">
+                                Tanggal Bayar <span class="text-danger">*</span>
                             </label>
                             <input type="date" name="tanggal_pembayaran" id="edit_tanggal_pembayaran" class="form-control" max="<?= date('Y-m-d') ?>" required style="height: 44px; border-radius: 8px;">
                         </div>
                         <div class="col-md-4 form-group mb-3">
-                            <div class="d-flex justify-content-between align-items-center mb-1">
-                                <label for="edit_jam_pembayaran" class="font-weight-bold mb-0" style="font-size: 13.5px;">
-                                    Jam Transfer / Bayar <span class="text-danger">*</span>
+                            <div class="d-flex justify-content-between align-items-center mb-2" style="gap: 8px; flex-wrap: nowrap;">
+                                <label for="edit_jam_pembayaran" class="font-weight-bold mb-0" style="font-size: 13.5px; line-height: 1.3; white-space: nowrap;">
+                                    Jam Bayar <span class="text-danger">*</span>
                                 </label>
-                                <button type="button" class="btn btn-link p-0 text-primary font-weight-bold" id="btnSyncEditJamNow" title="Sesuaikan dengan jam sekarang" style="font-size: 11px; text-decoration: none; cursor: pointer;">
+                                <button type="button" class="btn btn-link p-0 text-primary font-weight-bold" id="btnSyncEditJamNow" title="Sesuaikan dengan jam sekarang" style="font-size: 11.5px; line-height: 1.3; text-decoration: none; cursor: pointer; white-space: nowrap; flex-shrink: 0;">
                                     <i class="bi bi-clock-history mr-1"></i>Jam Sekarang
                                 </button>
                             </div>

@@ -79,6 +79,54 @@
         color: #047857 !important;
         box-shadow: 0 2px 8px rgba(5, 150, 105, 0.18);
     }
+    .obe-tab-bar {
+        display: flex;
+        align-items: stretch;
+        gap: 6px;
+        padding: 10px 16px 0 16px;
+        background: #f8fafc;
+        border-bottom: 1px solid #e2e8f0;
+        overflow-x: auto;
+        -webkit-overflow-scrolling: touch;
+        scrollbar-width: none;
+    }
+    .obe-tab-bar::-webkit-scrollbar {
+        display: none;
+    }
+    .obe-tab-btn {
+        appearance: none;
+        -webkit-appearance: none;
+        border: 1px solid transparent !important;
+        border-bottom: 2.5px solid transparent !important;
+        background: transparent !important;
+        color: #64748b !important;
+        padding: 10px 16px;
+        border-radius: 12px 12px 0 0;
+        font-size: 12px;
+        font-weight: 600;
+        line-height: 1.3;
+        white-space: nowrap;
+        flex-shrink: 0;
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        cursor: pointer;
+        transition: color 0.15s ease, background-color 0.15s ease, border-color 0.15s ease;
+        margin-bottom: -1px;
+        outline: none !important;
+    }
+    .obe-tab-btn:hover {
+        color: #1e293b !important;
+        background: rgba(255, 255, 255, 0.75) !important;
+    }
+    .obe-tab-btn.is-active {
+        background: #ffffff !important;
+        color: #2563eb !important;
+        font-weight: 700;
+        border-color: #e2e8f0 !important;
+        border-bottom-color: #2563eb !important;
+        box-shadow: 0 -2px 8px rgba(15, 23, 42, 0.04);
+    }
 </style>
 
 <div class="pcoded-content obe-content-wrapper">
@@ -232,15 +280,15 @@
 
                 <!-- Navigasi 3 Tab -->
                 <div class="bg-white rounded-2xl border border-slate-200/80 shadow-sm mb-6 overflow-hidden">
-                    <div class="flex border-b border-slate-200 px-4 pt-3 bg-slate-50/50 gap-2 flex-wrap">
-                        <button type="button" id="tabBtnProfil" onclick="switchObeTab('profil')" class="px-4 py-2.5 text-xs font-bold rounded-t-xl transition flex items-center gap-2 cursor-pointer <?= ($active_tab === 'profil') ? 'border-b-2 border-blue-600 text-blue-600 bg-white' : 'text-slate-500 hover:text-slate-800' ?>">
-                            <i class="fa fa-id-card-o"></i> 1. Profil Lulusan & Relasi CPL
+                    <div class="obe-tab-bar">
+                        <button type="button" id="tabBtnProfil" onclick="switchObeTab('profil')" class="obe-tab-btn <?= ($active_tab === 'profil') ? 'is-active' : '' ?>">
+                            <i class="fa fa-id-card-o"></i> <span>1. Profil Lulusan &amp; Relasi CPL</span>
                         </button>
-                        <button type="button" id="tabBtnCpl" onclick="switchObeTab('cpl')" class="px-4 py-2.5 text-xs font-bold rounded-t-xl transition flex items-center gap-2 cursor-pointer <?= ($active_tab === 'cpl') ? 'border-b-2 border-blue-600 text-blue-600 bg-white' : 'text-slate-500 hover:text-slate-800' ?>">
-                            <i class="fa fa-list-ul"></i> 2. Master CPL Program Studi
+                        <button type="button" id="tabBtnCpl" onclick="switchObeTab('cpl')" class="obe-tab-btn <?= ($active_tab === 'cpl') ? 'is-active' : '' ?>">
+                            <i class="fa fa-list-ul"></i> <span>2. Master CPL Program Studi</span>
                         </button>
-                        <button type="button" id="tabBtnCplMk" onclick="switchObeTab('cpl_mk')" class="px-4 py-2.5 text-xs font-bold rounded-t-xl transition flex items-center gap-2 cursor-pointer <?= ($active_tab === 'cpl_mk') ? 'border-b-2 border-blue-600 text-blue-600 bg-white' : 'text-slate-500 hover:text-slate-800' ?>">
-                            <i class="fa fa-th"></i> 3. Matriks CPL–MK (IRM &amp; Bobot 100%)
+                        <button type="button" id="tabBtnCplMk" onclick="switchObeTab('cpl_mk')" class="obe-tab-btn <?= ($active_tab === 'cpl_mk') ? 'is-active' : '' ?>">
+                            <i class="fa fa-th"></i> <span>3. Matriks CPL–MK (IRM &amp; Bobot 100%)</span>
                         </button>
                     </div>
 
@@ -981,10 +1029,10 @@
             const content = document.getElementById(tabMap[t].content);
             if (btn && content) {
                 if (t === tab) {
-                    btn.className = "px-4 py-2.5 text-xs font-bold rounded-t-xl border-b-2 border-blue-600 text-blue-600 bg-white transition flex items-center gap-2 cursor-pointer";
+                    btn.classList.add('is-active');
                     content.classList.remove('hidden');
                 } else {
-                    btn.className = "px-4 py-2.5 text-xs font-semibold rounded-t-xl text-slate-500 hover:text-slate-800 transition flex items-center gap-2 cursor-pointer";
+                    btn.classList.remove('is-active');
                     content.classList.add('hidden');
                 }
             }
