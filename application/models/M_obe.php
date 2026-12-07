@@ -506,7 +506,8 @@ class M_obe extends CI_Model
         if ($dosen_id > 0) {
             $where_clauses[] = 'p.dosen_id = ?';
             $params[] = $dosen_id;
-        } elseif (!empty($filter_prodi)) {
+        }
+        if (!empty($filter_prodi)) {
             $where_clauses[] = '(p.prodi LIKE ? OR p.prodi = "Umum")';
             $params[] = '%' . $filter_prodi . '%';
         }
@@ -602,6 +603,36 @@ class M_obe extends CI_Model
         }
 
         return $courses;
+    }
+
+    /**
+     * Ambil daftar dosen yang benar-benar mengampu kelas aktif pada prodi terkait (untuk dropdown Filter Dosen)
+     */
+    public function get_active_lecturers_for_nilai($filter_prodi = null)
+    {
+        $where_clauses = [
+            'b.role = 4',
+            'b.deleted_at IS NULL',
+            'p.aktif = 1',
+            "p.kode_mk NOT REGEXP '^(TI|KU|MKU)-[0-9]{3}'"
+        ];
+        $params = [];
+
+        if (!empty($filter_prodi)) {
+            $where_clauses[] = '(p.prodi LIKE ? OR p.prodi = "Umum")';
+            $params[] = '%' . $filter_prodi . '%';
+        }
+
+        $sql = "
+            SELECT b.id, b.nama_lengkap, b.prodi, b.is_kaprodi, COUNT(p.id) AS total_kelas
+            FROM akun_biro b
+            INNER JOIN penawaran_matakuliah p ON p.dosen_id = b.id
+            WHERE " . implode(' AND ', $where_clauses) . "
+            GROUP BY b.id, b.nama_lengkap, b.prodi, b.is_kaprodi
+            ORDER BY b.nama_lengkap ASC
+        ";
+
+        return $this->db->query($sql, $params)->result();
     }
 
     public function get_class_detail($penawaran_id, $dosen_id = null)

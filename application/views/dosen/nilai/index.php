@@ -99,7 +99,7 @@
                                     </option>
                                     <?php foreach ($all_lecturers as $lec): ?>
                                     <option value="<?= $lec->id ?>" <?= ($dosen_id == $lec->id) ? 'selected' : '' ?>>
-                                        <?= html_escape($lec->nama_lengkap) ?><?= (!empty($user_id) && (int)$lec->id === (int)$user_id) ? ' (Saya)' : '' ?>
+                                        <?= html_escape($lec->nama_lengkap) ?><?= (!empty($user_id) && (int)$lec->id === (int)$user_id) ? ' (Saya)' : '' ?><?= isset($lec->total_kelas) ? ' — ' . (int)$lec->total_kelas . ' Kelas' : '' ?>
                                     </option>
                                     <?php endforeach; ?>
                                 </select>

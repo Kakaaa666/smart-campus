@@ -395,24 +395,12 @@ class Dosen extends MY_Role_Controller
         if ($is_superadmin) {
             $dosen_id = ($req_dosen_id !== null && $req_dosen_id !== '' && $req_dosen_id !== '0') ? (int)$req_dosen_id : 0;
             $filter_prodi = $this->input->get('prodi', TRUE) ?: null;
-            $all_lecturers = $this->db->where('role', 4)->order_by('nama_lengkap', 'ASC')->get('akun_biro')->result();
+            $all_lecturers = $this->M_obe->get_active_lecturers_for_nilai($filter_prodi);
         } elseif ($is_kaprodi) {
-            // Kaprodi: Sebagai Ketua Program Studi, default adalah mengawasi seluruh kelas Program Studi
-            if ($req_dosen_id !== null && $req_dosen_id !== '' && (int)$req_dosen_id > 0) {
-                $dosen_id = (int)$req_dosen_id;
-                $filter_prodi = null;
-            } else {
-                $dosen_id = 0; // Seluruh kelas prodi
-                $filter_prodi = $user_prodi;
-            }
-            $all_lecturers = $this->db->where('role', 4)
-                                      ->group_start()
-                                          ->like('prodi', $user_prodi)
-                                          ->or_where('fakultas', 'Fakultas Teknologi Informasi')
-                                          ->or_where('is_kaprodi', 1)
-                                      ->group_end()
-                                      ->order_by('nama_lengkap', 'ASC')
-                                      ->get('akun_biro')->result();
+            // Kaprodi: Sebagai Ketua Program Studi, mengawasi kelas pada Program Studinya
+            $dosen_id = ($req_dosen_id !== null && $req_dosen_id !== '' && (int)$req_dosen_id > 0) ? (int)$req_dosen_id : 0;
+            $filter_prodi = $user_prodi;
+            $all_lecturers = $this->M_obe->get_active_lecturers_for_nilai($user_prodi);
         } else {
             // Dosen pengampu reguler (hanya bertanggung jawab atas kelas yang diampu sendiri)
             $dosen_id = $user_id;

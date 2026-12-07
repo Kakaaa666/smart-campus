@@ -496,7 +496,60 @@
                     <?php endif; ?>
                 </div>
 
-                <!-- Bagian 3: Dedicated Tabel Pemetaan 16 Pertemuan Pembelajaran -->
+                <!-- Bagian 3: Dedicated Tabel Pemetaan 16 Pertemuan Pembelajaran (Digabung per Kelompok Sub-CPMK) -->
+                <?php
+                    $sub_palettes = [
+                        ['accent' => '#4f46e5', 'row_bg' => 'rgba(238, 242, 255, 0.32)', 'badge' => 'bg-indigo-100 text-indigo-800 border-indigo-200', 'weight' => 'bg-indigo-50 text-indigo-800 border-indigo-200'],
+                        ['accent' => '#059669', 'row_bg' => 'rgba(236, 253, 245, 0.38)', 'badge' => 'bg-emerald-100 text-emerald-800 border-emerald-200', 'weight' => 'bg-emerald-50 text-emerald-800 border-emerald-200'],
+                        ['accent' => '#0284c7', 'row_bg' => 'rgba(240, 249, 255, 0.42)', 'badge' => 'bg-sky-100 text-sky-800 border-sky-200', 'weight' => 'bg-sky-50 text-sky-800 border-sky-200'],
+                        ['accent' => '#d97706', 'row_bg' => 'rgba(255, 251, 235, 0.45)', 'badge' => 'bg-amber-100 text-amber-800 border-amber-200', 'weight' => 'bg-amber-50 text-amber-800 border-amber-200'],
+                        ['accent' => '#7c3aed', 'row_bg' => 'rgba(245, 243, 255, 0.38)', 'badge' => 'bg-violet-100 text-violet-800 border-violet-200', 'weight' => 'bg-violet-50 text-violet-800 border-violet-200'],
+                        ['accent' => '#0d9488', 'row_bg' => 'rgba(240, 253, 250, 0.42)', 'badge' => 'bg-teal-100 text-teal-800 border-teal-200', 'weight' => 'bg-teal-50 text-teal-800 border-teal-200'],
+                        ['accent' => '#e11d48', 'row_bg' => 'rgba(255, 241, 242, 0.38)', 'badge' => 'bg-rose-100 text-rose-800 border-rose-200', 'weight' => 'bg-rose-50 text-rose-800 border-rose-200'],
+                    ];
+
+                    // Susun tanda tangan Sub-CPMK per pertemuan agar pertemuan berurutan yang 1 Sub-CPMK digabung rapi (rowspan)
+                    $p_sigs = [];
+                    $sig_palette_idx = [];
+                    $next_palette = 0;
+                    for ($p = 1; $p <= 16; $p++) {
+                        $r = $matriks_16[$p] ?? null;
+                        $items = !empty($r['items']) ? $r['items'] : [];
+                        if (empty($items)) {
+                            $p_sigs[$p] = 'EMPTY_' . $p;
+                        } else {
+                            $ids = [];
+                            foreach ($items as $it) {
+                                $ids[] = (int)$it->id;
+                            }
+                            sort($ids);
+                            $sig = 'SUB_' . implode('_', $ids);
+                            $p_sigs[$p] = $sig;
+                            if (!isset($sig_palette_idx[$sig])) {
+                                $sig_palette_idx[$sig] = $next_palette % count($sub_palettes);
+                                $next_palette++;
+                            }
+                        }
+                    }
+
+                    // Hitung rowspan untuk blok pertemuan berurutan yang memiliki Sub-CPMK sama
+                    $rowspan_map = [];
+                    $skip_merged = [];
+                    for ($p = 1; $p <= 16; $p++) {
+                        if (!empty($skip_merged[$p])) continue;
+                        $span = 1;
+                        if (strpos($p_sigs[$p], 'SUB_') === 0) {
+                            while (($p + $span) <= 16 && $p_sigs[$p + $span] === $p_sigs[$p]) {
+                                $skip_merged[$p + $span] = true;
+                                $span++;
+                            }
+                        }
+                        $rowspan_map[$p] = $span;
+                    }
+
+                    $shown_sub_weight_ids = [];
+                    $total_unique_subs_16 = count($sig_palette_idx);
+                ?>
                 <div class="bg-white rounded-2xl border border-slate-200/80 shadow-sm p-6 mb-6">
                     <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
                         <div>
@@ -504,10 +557,12 @@
                                 <h3 class="text-sm font-bold text-slate-800 m-0">3. Matriks Pemetaan Rencana 16 Pertemuan Pembelajaran</h3>
                                 <span class="bg-blue-100 text-blue-800 text-[10px] font-bold px-2.5 py-0.5 rounded-full">Syllabus RPS</span>
                             </div>
-                            <p class="text-xs text-slate-500 mt-0.5">Pemetaan komprehensif rencana materi, CPMK, Sub-CPMK, instrumen evaluasi, dan bobot untuk setiap pertemuan 1 s/d 16.</p>
+                            <p class="text-xs text-slate-500 mt-0.5 mb-0">
+                                Pertemuan yang berada dalam <strong>1 Sub-CPMK yang sama</strong> dikelompokkan dengan warna pembeda dan <strong>1 bobot nilai gabungan</strong> agar tidak terlihat berulang.
+                            </p>
                         </div>
-                        <span class="text-xs font-mono font-bold text-slate-600 bg-slate-100 px-3 py-1 rounded-xl">
-                            Semester: 16 Pertemuan (Termasuk UTS & UAS)
+                        <span class="text-xs font-mono font-bold text-slate-600 bg-slate-100 px-3 py-1 rounded-xl shrink-0">
+                            <?= $total_unique_subs_16 ?> Kelompok Sub-CPMK &bull; 16 Pertemuan
                         </span>
                     </div>
 
@@ -515,38 +570,41 @@
                         <table class="w-full text-left border-collapse text-xs">
                             <thead>
                                 <tr class="bg-slate-100/90 text-slate-700 font-bold uppercase tracking-wider text-[11px] border-b border-slate-200">
-                                    <th class="py-3 px-3 w-32 text-center">Pertemuan</th>
-                                    <th class="py-3 px-3 w-36">CPMK / Sub-CPMK</th>
+                                    <th class="py-3 px-3 w-36 text-center">Pertemuan</th>
+                                    <th class="py-3 px-3 w-40">CPMK / Sub-CPMK</th>
                                     <th class="py-3 px-4">Deskripsi Kemampuan Akhir / Indikator</th>
-                                    <th class="py-3 px-3 w-36 text-center">Instrumen Evaluasi</th>
-                                    <th class="py-3 px-3 w-28 text-center">Bobot Nilai</th>
-                                    <th class="py-3 px-3 w-28 text-center">Status Rencana</th>
+                                    <th class="py-3 px-3 w-32 text-center">Instrumen</th>
+                                    <th class="py-3 px-3 w-32 text-center">Bobot Sub-CPMK</th>
+                                    <th class="py-3 px-3 w-28 text-center">Status</th>
                                 </tr>
                             </thead>
-                            <tbody class="divide-y divide-slate-100 bg-white">
+                            <tbody class="bg-white">
                                 <?php for ($p = 1; $p <= 16; $p++): ?>
                                     <?php
                                         $row = $matriks_16[$p] ?? null;
-                                        $has_items = !empty($row['items']);
+                                        $items = !empty($row['items']) ? $row['items'] : [];
+                                        $has_items = !empty($items);
                                         $is_uts = ($p === 8);
                                         $is_uas = ($p === 16);
+                                        $sig = $p_sigs[$p];
+                                        $is_group_start = empty($skip_merged[$p]);
+                                        $span = $rowspan_map[$p] ?? 1;
+                                        $palette = ($has_items && isset($sig_palette_idx[$sig])) ? $sub_palettes[$sig_palette_idx[$sig]] : null;
 
-                                        $row_bg = '';
-                                        if ($is_uts || $is_uas) {
-                                            $row_bg = 'bg-purple-50/50';
-                                        } elseif (!$has_items) {
-                                            $row_bg = 'bg-slate-50/30';
-                                        }
+                                        // Cek apakah akhir blok grup (untuk garis pemisah antar Sub-CPMK lebih tegas)
+                                        $is_group_end = ($p === 16) || ($p_sigs[$p + 1] !== $sig);
+                                        $tr_border = $is_group_end ? 'border-bottom: 1.5px solid #cbd5e1;' : 'border-bottom: 1px dashed #e2e8f0;';
+                                        $tr_bg_style = $palette ? ('background-color: ' . $palette['row_bg'] . ';') : (($is_uts || $is_uas) ? 'background-color: rgba(250, 245, 255, 0.55);' : '');
                                     ?>
-                                    <tr class="hover:bg-slate-50/80 transition <?= $row_bg ?>">
+                                    <tr style="<?= $tr_border ?> <?= $tr_bg_style ?>">
                                         <!-- Pertemuan Ke -->
-                                        <td class="py-3 px-3 text-center">
+                                        <td class="py-2.5 px-3 text-center whitespace-nowrap" style="<?= $palette ? ('border-left: 4px solid ' . $palette['accent'] . ';') : 'border-left: 4px solid transparent;' ?>">
                                             <?php if ($is_uts): ?>
-                                                <span class="inline-block px-2.5 py-1 bg-purple-100 text-purple-800 font-bold rounded-lg font-mono text-xs">
+                                                <span class="inline-block px-2.5 py-1 bg-purple-100 text-purple-800 font-bold rounded-lg font-mono text-xs border border-purple-200">
                                                     Ke-8 (UTS)
                                                 </span>
                                             <?php elseif ($is_uas): ?>
-                                                <span class="inline-block px-2.5 py-1 bg-purple-100 text-purple-800 font-bold rounded-lg font-mono text-xs">
+                                                <span class="inline-block px-2.5 py-1 bg-purple-100 text-purple-800 font-bold rounded-lg font-mono text-xs border border-purple-200">
                                                     Ke-16 (UAS)
                                                 </span>
                                             <?php else: ?>
@@ -556,76 +614,121 @@
                                             <?php endif; ?>
                                         </td>
 
-                                        <!-- CPMK / Sub-CPMK -->
-                                        <td class="py-3 px-3">
-                                            <?php if ($has_items): ?>
-                                                <div class="space-y-1">
-                                                    <?php foreach ($row['items'] as $it): ?>
-                                                        <div class="font-mono font-bold text-indigo-700 text-[11px]">
-                                                            <?= html_escape($it->kode_sub) ?>
-                                                            <span class="text-slate-400 font-normal">(<?= html_escape($it->kode_cpmk) ?>)</span>
-                                                        </div>
-                                                    <?php endforeach; ?>
-                                                </div>
-                                            <?php else: ?>
-                                                <span class="text-slate-400 italic text-[11px]">Belum dipetakan</span>
-                                            <?php endif; ?>
-                                        </td>
+                                        <?php if ($is_group_start): ?>
+                                            <!-- CPMK / Sub-CPMK (Digabung rowspan jika 1 Sub-CPMK punya beberapa pertemuan) -->
+                                            <td rowspan="<?= $span ?>" class="py-3 px-3 align-middle" style="border-left: 1px solid #e2e8f0;">
+                                                <?php if ($has_items): ?>
+                                                    <div class="space-y-1.5">
+                                                        <?php foreach ($items as $it): ?>
+                                                            <div>
+                                                                <span class="inline-block px-2 py-0.5 rounded-md font-mono font-bold text-[11px] border <?= $palette['badge'] ?>">
+                                                                    <?= html_escape($it->kode_sub) ?>
+                                                                </span>
+                                                                <span class="block text-[10px] text-slate-500 font-semibold mt-0.5">
+                                                                    <?= html_escape($it->kode_cpmk) ?><?= ($span > 1) ? (' &bull; ' . $span . ' Pertemuan') : '' ?>
+                                                                </span>
+                                                            </div>
+                                                        <?php endforeach; ?>
+                                                    </div>
+                                                <?php else: ?>
+                                                    <span class="text-slate-400 italic text-[11px]">Belum dipetakan</span>
+                                                <?php endif; ?>
+                                            </td>
 
-                                        <!-- Deskripsi Kemampuan Akhir -->
-                                        <td class="py-3 px-4">
-                                            <?php if ($has_items): ?>
-                                                <div class="space-y-1.5">
-                                                    <?php foreach ($row['items'] as $it): ?>
-                                                        <p class="text-slate-700 text-xs leading-relaxed m-0">
-                                                            <?= html_escape($it->deskripsi) ?>
-                                                        </p>
-                                                    <?php endforeach; ?>
-                                                </div>
-                                            <?php else: ?>
-                                                <span class="text-slate-400 italic text-xs">
-                                                    <?= $is_uts ? 'Evaluasi Tengah Semester (Ujian Tertulis / Presentasi Tengah Semester)' : ($is_uas ? 'Evaluasi Akhir Semester (Ujian Akhir / Final Project Capstone)' : 'Materi pembelajaran dan penguatan kompetensi.') ?>
-                                                </span>
-                                            <?php endif; ?>
-                                        </td>
+                                            <!-- Deskripsi Kemampuan Akhir -->
+                                            <td rowspan="<?= $span ?>" class="py-3 px-4 align-middle" style="border-left: 1px solid #e2e8f0;">
+                                                <?php if ($has_items): ?>
+                                                    <div class="space-y-1.5">
+                                                        <?php foreach ($items as $it): ?>
+                                                            <p class="text-slate-700 text-xs leading-relaxed m-0">
+                                                                <?= html_escape($it->deskripsi) ?>
+                                                            </p>
+                                                        <?php endforeach; ?>
+                                                    </div>
+                                                <?php else: ?>
+                                                    <span class="text-slate-400 italic text-xs">
+                                                        <?= $is_uts ? 'Evaluasi Tengah Semester (Ujian Tertulis / Presentasi Tengah Semester)' : ($is_uas ? 'Evaluasi Akhir Semester (Ujian Akhir / Final Project Capstone)' : 'Materi pembelajaran dan penguatan kompetensi.') ?>
+                                                    </span>
+                                                <?php endif; ?>
+                                            </td>
 
-                                        <!-- Instrumen Evaluasi -->
-                                        <td class="py-3 px-3 text-center">
-                                            <?php if ($has_items): ?>
-                                                <span class="px-2.5 py-1 bg-blue-50 text-blue-700 border border-blue-200 rounded-lg font-semibold text-[11px]">
-                                                    <?= html_escape($row['instrumen']) ?>
-                                                </span>
-                                            <?php else: ?>
-                                                <span class="text-slate-400 text-xs">-</span>
-                                            <?php endif; ?>
-                                        </td>
+                                            <!-- Instrumen Evaluasi -->
+                                            <td rowspan="<?= $span ?>" class="py-3 px-3 text-center align-middle" style="border-left: 1px solid #e2e8f0;">
+                                                <?php if ($has_items): ?>
+                                                    <span class="inline-block px-2.5 py-1 bg-white text-slate-700 border border-slate-200 rounded-lg font-semibold text-[11px] shadow-xs">
+                                                        <?= html_escape($row['instrumen']) ?>
+                                                    </span>
+                                                <?php else: ?>
+                                                    <span class="text-slate-400 text-xs">-</span>
+                                                <?php endif; ?>
+                                            </td>
 
-                                        <!-- Bobot Nilai -->
-                                        <td class="py-3 px-3 text-center font-mono font-bold">
-                                            <?php if ($has_items && $row['bobot'] > 0): ?>
-                                                <span class="text-slate-900 bg-slate-100 px-2 py-0.5 rounded">
-                                                    <?= number_format($row['bobot'], 1) ?>%
-                                                </span>
-                                            <?php else: ?>
-                                                <span class="text-slate-400">0%</span>
-                                            <?php endif; ?>
-                                        </td>
+                                            <!-- Bobot Nilai (Tampil 1x per kelompok Sub-CPMK agar tidak duplikat) -->
+                                            <?php
+                                                $block_bobot = 0.0;
+                                                $already_counted_names = [];
+                                                if ($has_items) {
+                                                    foreach ($items as $it) {
+                                                        $sid = (int)$it->id;
+                                                        if (!isset($shown_sub_weight_ids[$sid])) {
+                                                            $block_bobot += (float)$it->bobot_nilai;
+                                                            $shown_sub_weight_ids[$sid] = true;
+                                                        } else {
+                                                            $already_counted_names[] = $it->kode_sub;
+                                                        }
+                                                    }
+                                                }
+                                            ?>
+                                            <td rowspan="<?= $span ?>" class="py-3 px-3 text-center align-middle" style="border-left: 1px solid #e2e8f0;">
+                                                <?php if ($has_items && $block_bobot > 0): ?>
+                                                    <span class="inline-block font-mono font-extrabold text-xs px-2.5 py-1 rounded-lg border <?= $palette['weight'] ?>">
+                                                        <?= number_format($block_bobot, 1) ?>%
+                                                    </span>
+                                                    <?php if ($span > 1): ?>
+                                                        <span class="block text-[10px] text-slate-500 mt-1 whitespace-nowrap">
+                                                            gabungan <?= $span ?> pertemuan
+                                                        </span>
+                                                    <?php endif; ?>
+                                                <?php elseif ($has_items && !empty($already_counted_names)): ?>
+                                                    <span class="inline-block text-[10px] text-slate-500 bg-slate-100 px-2 py-0.5 rounded-md font-medium">
+                                                        Termasuk <?= html_escape(implode(', ', $already_counted_names)) ?>
+                                                    </span>
+                                                <?php else: ?>
+                                                    <span class="text-slate-400 font-mono">-</span>
+                                                <?php endif; ?>
+                                            </td>
 
-                                        <!-- Status Rencana -->
-                                        <td class="py-3 px-3 text-center">
-                                            <?php if ($has_items): ?>
-                                                <span class="inline-flex items-center text-emerald-600 font-bold text-[11px] gap-1">
-                                                    <i class="fa fa-check-circle"></i> Teragenda
-                                                </span>
-                                            <?php else: ?>
-                                                <span class="inline-flex items-center text-slate-400 text-[11px] gap-1">
-                                                    <i class="fa fa-minus-circle"></i> Teori / Non-Tes
-                                                </span>
-                                            <?php endif; ?>
-                                        </td>
+                                            <!-- Status Rencana -->
+                                            <td rowspan="<?= $span ?>" class="py-3 px-3 text-center align-middle" style="border-left: 1px solid #e2e8f0;">
+                                                <?php if ($has_items): ?>
+                                                    <span class="inline-flex items-center text-emerald-700 font-bold text-[11px] gap-1 whitespace-nowrap">
+                                                        <i class="fa fa-check-circle"></i> Teragenda
+                                                    </span>
+                                                <?php else: ?>
+                                                    <span class="inline-flex items-center text-slate-400 text-[11px] gap-1 whitespace-nowrap">
+                                                        <i class="fa fa-minus-circle"></i> Non-Tes
+                                                    </span>
+                                                <?php endif; ?>
+                                            </td>
+                                        <?php endif; ?>
                                     </tr>
                                 <?php endfor; ?>
                             </tbody>
+                            <tfoot>
+                                <tr class="bg-slate-100/90 font-bold text-slate-800 border-t-2 border-slate-300">
+                                    <td colspan="4" class="py-3 px-4 text-right text-xs">
+                                        Total Akumulasi Bobot Seluruh Sub-CPMK (16 Pertemuan):
+                                    </td>
+                                    <td class="py-3 px-3 text-center font-mono">
+                                        <span class="inline-block px-2.5 py-1 rounded-lg text-xs font-extrabold <?= $is_valid_100 ? 'bg-emerald-600 text-white' : 'bg-rose-600 text-white' ?>">
+                                            <?= number_format($total_bobot_nilai, 1) ?>%
+                                        </span>
+                                    </td>
+                                    <td class="py-3 px-3 text-center text-[11px]">
+                                        <?= $is_valid_100 ? '<span class="text-emerald-700 font-bold"><i class="fa fa-check"></i> Valid 100%</span>' : '<span class="text-rose-600 font-bold">Belum 100%</span>' ?>
+                                    </td>
+                                </tr>
+                            </tfoot>
                         </table>
                     </div>
                 </div>
@@ -687,13 +790,8 @@
                     <?php if (!empty($other_cpl_options)): ?>
                     <optgroup label="<?= !empty($mapped_cpl_options) ? 'CPL Prodi Lainnya (Belum Dibobot di Matriks MK)' : 'Daftar CPL Prodi Tersedia' ?>">
                         <?php foreach ($other_cpl_options as $c): ?>
-                        <?php
-                            $short_desc = mb_strlen($c->deskripsi ?? '') > 55
-                                ? (mb_substr($c->deskripsi, 0, 55) . '...')
-                                : ($c->deskripsi ?? '');
-                        ?>
                         <option value="<?= (int)$c->cpl_id ?>">
-                            <?= html_escape($c->kode_cpl) ?><?= ($show_prodi_tag && !empty($c->nama_prodi)) ? ' [' . html_escape($c->nama_prodi) . ']' : '' ?> - <?= html_escape($c->kategori) ?><?= !empty($short_desc) ? ' — ' . html_escape($short_desc) : '' ?>
+                            <?= html_escape($c->kode_cpl) ?><?= ($show_prodi_tag && !empty($c->nama_prodi)) ? ' [' . html_escape($c->nama_prodi) . ']' : '' ?> - <?= html_escape($c->kategori) ?><?= !empty($c->deskripsi) ? ' — ' . html_escape($c->deskripsi) : '' ?>
                         </option>
                         <?php endforeach; ?>
                     </optgroup>

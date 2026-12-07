@@ -288,7 +288,7 @@
                             <i class="fa fa-list-ul"></i> <span>2. Master CPL Program Studi</span>
                         </button>
                         <button type="button" id="tabBtnCplMk" onclick="switchObeTab('cpl_mk')" class="obe-tab-btn <?= ($active_tab === 'cpl_mk') ? 'is-active' : '' ?>">
-                            <i class="fa fa-th"></i> <span>3. Matriks CPL–MK (IRM &amp; Bobot 100%)</span>
+                            <i class="fa fa-th"></i> <span>3. Matriks CPL–MK</span>
                         </button>
                     </div>
 
@@ -305,48 +305,46 @@
                         </div>
 
                         <!-- Grid Profil Lulusan Cards -->
-                        <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-8">
+                        <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3.5 mb-6">
                             <?php if (empty($profil_lulusan)): ?>
-                            <div class="col-span-2 py-8 text-center text-slate-400 bg-slate-50 rounded-2xl border border-dashed border-slate-200">
+                            <div class="col-span-full py-8 text-center text-slate-400 bg-slate-50 rounded-2xl border border-dashed border-slate-200">
                                 <i class="fa fa-folder-open-o text-3xl mb-2 block text-slate-300"></i>
                                 Belum ada profil lulusan. Klik tombol "Tambah Profil" di atas untuk memulai.
                             </div>
                             <?php else: ?>
                                 <?php foreach ($profil_lulusan as $pl): ?>
-                                <div class="bg-slate-50/70 border border-slate-200 rounded-2xl p-5 hover:bg-white hover:border-indigo-200 hover:shadow-md transition flex flex-col justify-between">
+                                <div class="bg-slate-50/70 border border-slate-200 rounded-xl hover:bg-white hover:border-indigo-200 hover:shadow-sm transition flex flex-col justify-between" style="padding: 14px 16px;">
                                     <div>
-                                        <div class="flex items-start justify-between gap-3 mb-2.5">
-                                            <div class="flex items-center gap-2.5 min-w-0">
-                                                <span class="px-2.5 py-1 bg-indigo-100 text-indigo-700 rounded-lg font-mono font-bold text-xs shrink-0">
-                                                    <?= html_escape($pl->kode_profil) ?>
-                                                </span>
-                                                <h4 class="text-sm font-bold text-slate-900 m-0 leading-snug"><?= html_escape($pl->nama_profil) ?></h4>
-                                            </div>
-                                            <div class="flex items-center gap-1.5 shrink-0">
-                                                <button type="button" onclick="openEditProfilModal(<?= $pl->id ?>, '<?= html_escape(addslashes($pl->kode_profil)) ?>', '<?= html_escape(addslashes($pl->nama_profil)) ?>', '<?= html_escape(addslashes($pl->deskripsi)) ?>')" class="w-8 h-8 rounded-lg bg-amber-50 text-amber-600 hover:bg-amber-100 flex items-center justify-center transition border-none cursor-pointer" title="Edit Profil">
+                                        <div class="flex items-start justify-between gap-2 mb-2">
+                                            <span class="px-2 py-0.5 bg-indigo-100 text-indigo-700 rounded-md font-mono font-bold text-[11px] shrink-0">
+                                                <?= html_escape($pl->kode_profil) ?>
+                                            </span>
+                                            <div class="flex items-center gap-1 shrink-0">
+                                                <button type="button" onclick="openEditProfilModal(<?= $pl->id ?>, '<?= html_escape(addslashes($pl->kode_profil)) ?>', '<?= html_escape(addslashes($pl->nama_profil)) ?>', '<?= html_escape(addslashes($pl->deskripsi)) ?>')" class="w-7 h-7 rounded-lg bg-amber-50 text-amber-600 hover:bg-amber-100 flex items-center justify-center transition border-none cursor-pointer text-xs" title="Edit Profil">
                                                     <i class="fa fa-pencil"></i>
                                                 </button>
-                                                <a href="<?= base_url('kaprodi/cpl/delete_profil/' . $pl->id . ($prodi_id != 1 ? '?prodi_id=' . $prodi_id : '')) ?>" data-sc-confirm="Apakah Anda yakin ingin menghapus Profil Lulusan <?= html_escape($pl->kode_profil) ?>?" data-confirm-title="Hapus Profil" data-confirm-accept="Ya, Hapus" data-confirm-type="danger" class="w-8 h-8 rounded-lg bg-rose-50 text-rose-600 hover:bg-rose-100 flex items-center justify-center transition" title="Hapus Profil">
+                                                <a href="<?= base_url('kaprodi/cpl/delete_profil/' . $pl->id . ($prodi_id != 1 ? '?prodi_id=' . $prodi_id : '')) ?>" data-sc-confirm="Apakah Anda yakin ingin menghapus Profil Lulusan <?= html_escape($pl->kode_profil) ?>?" data-confirm-title="Hapus Profil" data-confirm-accept="Ya, Hapus" data-confirm-type="danger" class="w-7 h-7 rounded-lg bg-rose-50 text-rose-600 hover:bg-rose-100 flex items-center justify-center transition text-xs" title="Hapus Profil">
                                                     <i class="fa fa-trash"></i>
                                                 </a>
                                             </div>
                                         </div>
-                                        <p class="text-xs text-slate-600 leading-relaxed mb-4 m-0"><?= html_escape($pl->deskripsi) ?></p>
+                                        <h4 class="text-xs sm:text-sm font-bold text-slate-900 m-0 mb-1.5 leading-snug"><?= html_escape($pl->nama_profil) ?></h4>
+                                        <p class="text-[11px] text-slate-600 leading-relaxed mb-3 m-0"><?= html_escape($pl->deskripsi) ?></p>
                                     </div>
 
                                     <!-- Quick CPL Mapping Badges -->
-                                    <div class="pt-3 border-t border-slate-200/80 flex flex-wrap items-center gap-1.5">
-                                        <span class="text-[11px] font-semibold text-slate-500 mr-1">CPL Terkait:</span>
+                                    <div class="pt-2.5 flex flex-wrap items-center gap-1" style="border-top: 1px solid #e2e8f0;">
+                                        <span class="text-[10px] font-semibold text-slate-500 mr-0.5">CPL:</span>
                                         <?php
                                             $has_cpl = false;
                                             foreach ($profil_cpl_data['cpls'] as $c) {
                                                 if (isset($profil_cpl_data['matrix'][$pl->id . '_' . $c->id])) {
                                                     $has_cpl = true;
-                                                    echo '<span class="px-2 py-0.5 bg-blue-100 text-blue-700 rounded-md text-[10px] font-mono font-bold">' . html_escape($c->kode_cpl) . '</span>';
+                                                    echo '<span class="px-1.5 py-0.5 bg-blue-100 text-blue-700 rounded text-[10px] font-mono font-bold">' . html_escape($c->kode_cpl) . '</span>';
                                                 }
                                             }
                                             if (!$has_cpl) {
-                                                echo '<span class="text-[10px] text-slate-400 italic">Belum dipetakan ke CPL</span>';
+                                                echo '<span class="text-[10px] text-slate-400 italic">Belum dipetakan</span>';
                                             }
                                         ?>
                                     </div>
@@ -549,57 +547,57 @@
                         }
                     ?>
                     <div id="tabContentCplMk" class="p-6 <?= ($active_tab === 'cpl_mk') ? '' : 'hidden' ?>">
-                        <div class="mb-5 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
-                            <div>
+                        <div class="mb-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+                            <div class="flex-1 min-w-0">
                                 <h3 class="text-sm font-bold text-slate-800 m-0">Matriks CPL–Mata Kuliah: Pemetaan IRM &amp; Distribusi Bobot (%)</h3>
-                                <p class="text-xs text-slate-500 mt-1 mb-0">
+                                <p class="text-xs text-slate-500 mt-1 mb-0 leading-relaxed">
                                     Gunakan form di bawah untuk meletakkan <strong>CPL</strong> ke <strong>Mata Kuliah</strong> beserta tingkat penguasaan <strong>IRM (I / R / M)</strong>.
                                     Tabel matriks hanya menampilkan mata kuliah dan nilai IRM yang telah diinput.
                                 </p>
                             </div>
-                            <div class="flex items-center gap-2 flex-wrap">
-                                <span class="inline-flex items-center gap-1 text-[11px] font-bold bg-sky-50 text-sky-700 px-2.5 py-1 rounded-full border border-sky-200" title="Introduced: Diperkenalkan (konsep dasar)">
+                            <div class="flex items-center gap-2 shrink-0 flex-wrap sm:flex-nowrap">
+                                <span class="inline-flex items-center gap-1 text-[11px] font-bold bg-sky-50 text-sky-700 px-2.5 py-1 rounded-full border border-sky-200 whitespace-nowrap" title="Introduced: Diperkenalkan (konsep dasar)">
                                     <span class="font-mono">I</span> Introduced
                                 </span>
-                                <span class="inline-flex items-center gap-1 text-[11px] font-bold bg-amber-50 text-amber-700 px-2.5 py-1 rounded-full border border-amber-200" title="Reinforced: Diperkuat (latihan & penerapan)">
+                                <span class="inline-flex items-center gap-1 text-[11px] font-bold bg-amber-50 text-amber-700 px-2.5 py-1 rounded-full border border-amber-200 whitespace-nowrap" title="Reinforced: Diperkuat (latihan & penerapan)">
                                     <span class="font-mono">R</span> Reinforced
                                 </span>
-                                <span class="inline-flex items-center gap-1 text-[11px] font-bold bg-emerald-50 text-emerald-700 px-2.5 py-1 rounded-full border border-emerald-200" title="Mastered: Dikuasai (kompetensi puncak)">
+                                <span class="inline-flex items-center gap-1 text-[11px] font-bold bg-emerald-50 text-emerald-700 px-2.5 py-1 rounded-full border border-emerald-200 whitespace-nowrap" title="Mastered: Dikuasai (kompetensi puncak)">
                                     <span class="font-mono">M</span> Mastered
                                 </span>
                             </div>
                         </div>
 
                         <!-- FITUR INPUT: LETAKKAN CPL KE MATA KULIAH + NILAI IRM -->
-                        <div class="mb-6 rounded-2xl border border-indigo-200 bg-gradient-to-br from-indigo-50/60 via-white to-blue-50/40 p-5 shadow-sm">
-                            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4">
+                        <div class="mb-5 rounded-2xl border border-indigo-200 bg-gradient-to-br from-indigo-50/60 via-white to-blue-50/40 shadow-sm" style="padding: 16px 18px;">
+                            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-3">
                                 <div class="flex items-center gap-2.5">
-                                    <div class="w-9 h-9 rounded-xl bg-indigo-600 text-white flex items-center justify-center shadow-sm shrink-0">
-                                        <i class="fa fa-plus-circle text-base"></i>
+                                    <div class="w-8 h-8 rounded-xl bg-indigo-600 text-white flex items-center justify-center shadow-sm shrink-0">
+                                        <i class="fa fa-plus-circle text-sm"></i>
                                     </div>
                                     <div>
                                         <h4 class="text-xs sm:text-sm font-bold text-slate-900 m-0">Petakan CPL ke Mata Kuliah &amp; Nilai IRM</h4>
                                         <p class="text-[11px] text-slate-500 mt-0.5 mb-0">Bobot kontribusi tiap MK pada kolom CPL otomatis dihitung proporsional ke 100% (I=1, R=2, M=3).</p>
                                     </div>
                                 </div>
-                                <span id="mapPairStatusBadge" class="hidden text-[11px] font-semibold px-3 py-1 rounded-full border"></span>
+                                <span id="mapPairStatusBadge" style="display: none;" class="text-[11px] font-semibold px-3 py-1 rounded-full border"></span>
                             </div>
 
                             <form action="<?= base_url('kaprodi/cpl/update_irm') ?>" method="POST" id="formQuickMapCplMk" class="m-0">
                                 <input type="hidden" name="prodi_id" value="<?= $prodi_id ?>">
                                 <input type="hidden" name="level_irm" id="mapIrmValue" value="I">
 
-                                <div class="grid grid-cols-1 lg:grid-cols-12 gap-3.5 items-end">
+                                <div class="grid grid-cols-1 lg:grid-cols-12 gap-3 items-end">
                                     <!-- Pilih CPL -->
                                     <div class="lg:col-span-4">
-                                        <label for="mapCplSelect" class="block text-xs font-bold text-slate-700 mb-1.5">
+                                        <label for="mapCplSelect" class="block text-xs font-bold text-slate-700 mb-1">
                                             1. Pilih CPL <span class="text-rose-500">*</span>
                                         </label>
-                                        <select name="cpl_id" id="mapCplSelect" required onchange="updateMapPairHint()" class="obe-input-control w-full text-xs px-3 py-2.5 cursor-pointer">
+                                        <select name="cpl_id" id="mapCplSelect" required onchange="updateMapPairHint()" class="obe-input-control w-full text-xs px-3 py-2 cursor-pointer">
                                             <option value="">-- Pilih CPL --</option>
                                             <?php foreach ($cpl_mk_data['cpls'] as $c): ?>
                                             <option value="<?= (int)$c->id ?>">
-                                                <?= html_escape($c->kode_cpl) ?> — <?= html_escape(mb_strimwidth($c->deskripsi, 0, 58, '...')) ?>
+                                                <?= html_escape($c->kode_cpl) ?> — <?= html_escape($c->deskripsi) ?>
                                             </option>
                                             <?php endforeach; ?>
                                         </select>
@@ -607,10 +605,10 @@
 
                                     <!-- Pilih Mata Kuliah -->
                                     <div class="lg:col-span-4">
-                                        <label for="mapMkSelect" class="block text-xs font-bold text-slate-700 mb-1.5">
+                                        <label for="mapMkSelect" class="block text-xs font-bold text-slate-700 mb-1">
                                             2. Pilih Mata Kuliah <span class="text-rose-500">*</span>
                                         </label>
-                                        <select name="mata_kuliah_id" id="mapMkSelect" required onchange="updateMapPairHint()" class="obe-input-control w-full text-xs px-3 py-2.5 cursor-pointer">
+                                        <select name="mata_kuliah_id" id="mapMkSelect" required onchange="updateMapPairHint()" class="obe-input-control w-full text-xs px-3 py-2 cursor-pointer">
                                             <option value="">-- Pilih Mata Kuliah --</option>
                                             <?php if (!empty($prodi_mks_opt)): ?>
                                             <optgroup label="Mata Kuliah Prodi <?= html_escape($prodi ? $prodi->nama_prodi : 'Ini') ?>">
@@ -635,7 +633,7 @@
 
                                     <!-- Pilih Nilai IRM -->
                                     <div class="lg:col-span-2">
-                                        <label class="block text-xs font-bold text-slate-700 mb-1.5">
+                                        <label class="block text-xs font-bold text-slate-700 mb-1">
                                             3. Nilai IRM <span class="text-rose-500">*</span>
                                         </label>
                                         <div class="grid grid-cols-3 gap-1.5">
@@ -653,7 +651,7 @@
 
                                     <!-- Tombol Submit -->
                                     <div class="lg:col-span-2">
-                                        <button type="submit" id="btnSubmitQuickMap" class="w-full py-2.5 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs shadow-sm transition border-none cursor-pointer flex items-center justify-center gap-1.5 whitespace-nowrap">
+                                        <button type="submit" id="btnSubmitQuickMap" class="w-full py-2 px-3.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs shadow-sm transition border-none cursor-pointer flex items-center justify-center gap-1.5 whitespace-nowrap">
                                             <i class="fa fa-check-circle"></i> <span id="btnSubmitQuickMapText">Simpan ke Matriks</span>
                                         </button>
                                     </div>
@@ -665,25 +663,27 @@
                         <div class="grid grid-cols-1 md:grid-cols-3 gap-3 mb-6">
                             <?php foreach ($cpl_mk_data['cpls'] as $c): ?>
                             <?php $irm_cnt = $c->irm_counts ?? ['I' => 0, 'R' => 0, 'M' => 0]; ?>
-                            <div id="cplCard_<?= (int)$c->id ?>" class="p-3.5 rounded-2xl border transition <?= $c->is_valid_100 ? 'bg-emerald-50/40 border-emerald-200' : 'bg-rose-50/40 border-rose-200' ?>">
-                                <div class="flex items-center justify-between gap-2 mb-1.5">
-                                    <span id="cplCardBadge_<?= (int)$c->id ?>" class="font-mono font-bold text-xs px-2 py-0.5 rounded <?= $c->is_valid_100 ? 'bg-emerald-100 text-emerald-800' : 'bg-rose-100 text-rose-800' ?>">
-                                        <?= html_escape($c->kode_cpl) ?>
-                                    </span>
-                                    <span id="cplCardTotal_<?= (int)$c->id ?>" class="text-xs font-bold <?= $c->is_valid_100 ? 'text-emerald-700' : 'text-rose-700' ?>">
-                                        <?= number_format($c->total_bobot, 2) ?>% / 100%
-                                    </span>
+                            <div id="cplCard_<?= (int)$c->id ?>" class="p-3.5 rounded-2xl border transition flex flex-col justify-between <?= $c->is_valid_100 ? 'bg-emerald-50/40 border-emerald-200' : 'bg-rose-50/40 border-rose-200' ?>">
+                                <div>
+                                    <div class="flex items-center justify-between gap-2 mb-1.5">
+                                        <span id="cplCardBadge_<?= (int)$c->id ?>" class="font-mono font-bold text-xs px-2 py-0.5 rounded <?= $c->is_valid_100 ? 'bg-emerald-100 text-emerald-800' : 'bg-rose-100 text-rose-800' ?>">
+                                            <?= html_escape($c->kode_cpl) ?>
+                                        </span>
+                                        <span id="cplCardTotal_<?= (int)$c->id ?>" class="text-xs font-bold <?= $c->is_valid_100 ? 'text-emerald-700' : 'text-rose-700' ?>">
+                                            <?= number_format($c->total_bobot, 2) ?>% / 100%
+                                        </span>
+                                    </div>
+                                    <p class="text-[11px] text-slate-600 leading-relaxed mb-3 m-0">
+                                        <?= html_escape($c->deskripsi) ?>
+                                    </p>
                                 </div>
-                                <p class="text-[11px] text-slate-600 truncate mb-2" title="<?= html_escape($c->deskripsi) ?>">
-                                    <?= html_escape($c->deskripsi) ?>
-                                </p>
-                                <div class="flex items-center justify-between gap-2">
+                                <div class="flex items-center justify-between gap-2 flex-wrap pt-2" style="border-top: 1px solid rgba(148, 163, 184, 0.25);">
                                     <div class="flex items-center gap-1.5 text-[10px] font-bold">
                                         <span class="px-2 py-0.5 rounded bg-sky-100 text-sky-800 font-mono">I: <span id="cplCardI_<?= (int)$c->id ?>"><?= (int)$irm_cnt['I'] ?></span></span>
                                         <span class="px-2 py-0.5 rounded bg-amber-100 text-amber-800 font-mono">R: <span id="cplCardR_<?= (int)$c->id ?>"><?= (int)$irm_cnt['R'] ?></span></span>
                                         <span class="px-2 py-0.5 rounded bg-emerald-100 text-emerald-800 font-mono">M: <span id="cplCardM_<?= (int)$c->id ?>"><?= (int)$irm_cnt['M'] ?></span></span>
                                     </div>
-                                    <button type="button" onclick="openAturBobotModal(<?= $c->id ?>, '<?= html_escape(addslashes($c->kode_cpl)) ?>')" class="py-1 px-2.5 rounded-lg font-bold text-[11px] inline-flex items-center gap-1 transition border-none cursor-pointer <?= $c->is_valid_100 ? 'bg-emerald-600 hover:bg-emerald-700 text-white' : 'bg-rose-600 hover:bg-rose-700 text-white' ?>" title="Atur Bobot Nilai IRM untuk <?= html_escape($c->kode_cpl) ?>">
+                                    <button type="button" onclick="openAturBobotModal(<?= $c->id ?>, '<?= html_escape(addslashes($c->kode_cpl)) ?>')" class="py-1 px-2.5 rounded-lg font-bold text-[11px] inline-flex items-center gap-1 transition border-none cursor-pointer whitespace-nowrap <?= $c->is_valid_100 ? 'bg-emerald-600 hover:bg-emerald-700 text-white' : 'bg-rose-600 hover:bg-rose-700 text-white' ?>" title="Atur Bobot Nilai IRM untuk <?= html_escape($c->kode_cpl) ?>">
                                         <i class="fa fa-sliders"></i> Atur Bobot IRM
                                     </button>
                                 </div>
@@ -1242,13 +1242,14 @@
         if (!badge || !btnTxt) return;
 
         if (!cplId || !mkId) {
-            badge.classList.add('hidden');
+            badge.style.display = 'none';
             btnTxt.innerText = 'Simpan ke Matriks';
             return;
         }
 
         const key = cplId + '_' + mkId;
         const existingLvl = EXISTING_CPL_MK_IRM[key] || '';
+        badge.style.display = 'inline-flex';
         if (existingLvl) {
             selectFormIrm(existingLvl);
             badge.innerText = 'Sudah ada di matriks (Saat ini: ' + existingLvl + ') — akan diperbarui';
